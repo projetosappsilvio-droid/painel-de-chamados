@@ -8,7 +8,7 @@ import type { Chamada } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff, Home, Volume2 } from 'lucide-react';
+import { Loader2, MonitorOff, Home, Volume2, BellRing } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
@@ -18,8 +18,9 @@ export default function PainelPage() {
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
-  const [isSoundMuted, setIsSoundMuted] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [isAudioEnabled, setIsAudioEnabled] = useState(false);
+
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
@@ -32,8 +33,18 @@ export default function PainelPage() {
 
   const { data: chamadas, isLoading: loading } = useCollection<Chamada>(chamadasQuery);
 
+  const handleEnableAudio = () => {
+    setIsAudioEnabled(true);
+    // Tenta tocar e pausar um áudio para "desbloquear" a permissão no navegador
+    if (alertAudioRef.current) {
+      alertAudioRef.current.play().catch(() => {});
+      alertAudioRef.current.pause();
+      alertAudioRef.current.currentTime = 0;
+    }
+  };
+
   useEffect(() => {
-    if (chamadas) {
+    if (chamadas && isAudioEnabled) {
       const chamadasComTimestamp = chamadas.map(c => ({
         ...c,
         createdAt: c.createdAt as Timestamp,
@@ -48,7 +59,6 @@ export default function PainelPage() {
           lastPlayedId.current = novaChamadaPrincipal.id;
 
           // Play alert sound and then narration
-          if (!isSoundMuted) {
             const playNarration = async () => {
               if (isNarrationEnabled) {
                 try {
@@ -64,24 +74,35 @@ export default function PainelPage() {
             };
 
             if (alertAudioRef.current) {
-              alertAudioRef.current.play().then(playNarration).catch(e => console.error("Error playing alert:", e));
+              alertAudioRef.current.play().then(() => {
+                  // After the alert sound finishes, play the narration.
+                  // We need to use 'ended' event listener for robust chain-playing.
+                  if (alertAudioRef.current) {
+                    const onAlertEnded = () => {
+                        playNarration();
+                        alertAudioRef.current?.removeEventListener('ended', onAlertEnded);
+                    };
+                    alertAudioRef.current.addEventListener('ended', onAlertEnded);
+                  }
+              }).catch(e => console.error("Error playing alert:", e));
             } else {
                playNarration();
             }
-          }
         }
       } else {
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
       }
     }
-  }, [chamadas, isNarrationEnabled, isSoundMuted]);
+  }, [chamadas, isNarrationEnabled, isAudioEnabled]);
 
   useEffect(() => {
-    if (audioUrl && ttsAudioRef.current) {
-      ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
+    if (audioUrl && ttsAudioRef.current && isAudioEnabled) {
+        ttsAudioRef.current.src = audioUrl;
+        ttsAudioRef.current.load();
+        ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
     }
-  }, [audioUrl]);
+  }, [audioUrl, isAudioEnabled]);
   
   if (loading) {
     return (
@@ -96,6 +117,17 @@ export default function PainelPage() {
 
   return (
     <main className="relative flex min-h-screen w-full bg-background font-body">
+       {!isAudioEnabled && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/90 backdrop-blur-sm">
+          <div className="text-center">
+            <h2 className="text-3xl font-bold mb-4">Habilitar Áudio</h2>
+            <p className="text-muted-foreground mb-6">Clique no botão abaixo para permitir a reprodução de sons de notificação.</p>
+            <Button size="lg" onClick={handleEnableAudio}>
+              <BellRing className="mr-2" /> Habilitar Som
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="absolute top-4 left-4 z-10 flex gap-2">
         <Link href="/" passHref>
           <Button variant="ghost" size="icon" >
@@ -150,8 +182,7 @@ export default function PainelPage() {
         </div>
       </div>
       <audio ref={alertAudioRef} src="https://cdn.pixabay.com/audio/2021/08/04/audio_a4b2a8a86a.mp3" preload="auto"></audio>
-      {audioUrl && <audio ref={ttsAudioRef} src={audioUrl} preload="auto" />}
+      <audio ref={ttsAudioRef} src={audioUrl || ''} preload="auto" />
     </main>
   );
 }
-
