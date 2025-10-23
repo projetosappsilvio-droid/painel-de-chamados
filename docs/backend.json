@@ -17,13 +17,18 @@
                     "type": "string",
                     "description": "O local de atendimento (ex: Consultório 1)."
                 },
+                "prioridade": {
+                    "type": "string",
+                    "description": "Indica se a chamada é normal (N) ou prioritária (P).",
+                    "enum": ["N", "P"]
+                },
                 "createdAt": {
                     "type": "string",
                     "format": "date-time",
                     "description": "A data e hora em que a chamada foi criada."
                 }
             },
-            "required": ["tutor", "pet", "local", "createdAt"]
+            "required": ["tutor", "pet", "local", "prioridade", "createdAt"]
         }
     },
     "auth": {
