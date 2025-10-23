@@ -182,7 +182,7 @@ export default function PainelPage() {
         </div>
       </div>
       <audio ref={alertAudioRef} src="https://cdn.pixabay.com/audio/2021/08/04/audio_a4b2a8a86a.mp3" preload="auto"></audio>
-      <audio ref={ttsAudioRef} src={audioUrl || ''} preload="auto" />
+      <audio ref={ttsAudioRef} src={audioUrl || undefined} preload="auto" />
     </main>
   );
 }
