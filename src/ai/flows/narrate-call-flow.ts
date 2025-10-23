@@ -57,7 +57,7 @@ const narrateCallFlow = ai.defineFlow(
         responseModalities: ['AUDIO'],
         speechConfig: {
           voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Alloy' }, // A friendly, clear voice
+            prebuiltVoiceConfig: { voiceName: 'Achernar' }, // A friendly, clear voice
           },
         },
       },
