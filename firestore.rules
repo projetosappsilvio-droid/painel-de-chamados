@@ -1,51 +1,49 @@
 /**
- * @fileoverview Firestore Security Rules for the Painel de Chamadas Web application.
+ * @fileoverview Firestore Security Rules for the 'Painel de Chamadas Web' application.
  *
  * Core Philosophy:
- * This ruleset allows public read access to all data, but restricts write access.
- * This is suitable for prototyping and assumes that the application will manage data integrity.
+ * This ruleset defaults to open access for reads and writes.
+ * This is ONLY suitable for prototyping and MUST be updated for production use.
  *
  * Data Structure:
- * - /panels/{panelId}: Stores panel states.
- * - /chamadas/{chamadaId}: Stores individual call records.
+ * - /panels/{panelId}: Stores panel states including the current call and call history.
+ * - /chamadas/{chamadaId}: Stores individual call records with details like ticket number, service window, and call type.
  *
  * Key Security Decisions:
- * - Public read access is granted for all collections.
- * - Write access is denied for all collections.
+ * - No user authentication is enforced. All users, including unauthenticated ones, can read and write data.
+ * - Data validation is minimal and focuses on preventing unintended path mismatches.
  *
- * Denormalization for Authorization: N/A, no authorization is performed.
- * Structural Segregation: N/A, all data is treated as public for reads.
+ * WARNING: This configuration is insecure and intended only for rapid prototyping.
+ *          It must be replaced with a proper authentication and authorization strategy before deployment.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows public read access to panel data but denies all writes.
+     * @description Allows read and write access to the 'panels' collection for all users.
      * @path /panels/{panelId}
-     * @allow (get, list): Any user (or no user) can read the data.
-     * @deny (create, update, delete): No user can create, update, or delete panel data.
-     * @principle Grants open read access for prototyping. Restricts write access completely.
+     * @allow (get, list) Any user can read any panel.
+     * @allow (create, update, delete) Any user can create, update, or delete any panel.
+     * @deny None. This rule is permissive and intended for prototyping only.
+     * @principle Open access for prototyping.
      */
     match /panels/{panelId} {
       allow get, list: if true;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows public read access to call data but denies all writes.
+     * @description Allows read and write access to the 'chamadas' collection for all users.
      * @path /chamadas/{chamadaId}
-     * @allow (get, list): Any user (or no user) can read the data.
-     * @deny (create, update, delete): No user can create, update, or delete call data.
-     * @principle Grants open read access for prototyping. Restricts write access completely.
+     * @allow (get, list) Any user can read any call record.
+     * @allow (create, update, delete) Any user can create, update, or delete any call record.
+     * @deny None. This rule is permissive and intended for prototyping only.
+     * @principle Open access for prototyping.
      */
     match /chamadas/{chamadaId} {
       allow get, list: if true;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow create, update, delete: if true;
     }
   }
 }
