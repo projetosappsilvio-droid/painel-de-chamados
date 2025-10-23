@@ -4,91 +4,64 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Chamada",
       "type": "object",
-      "description": "Represents a single call record in the queue system.",
+      "description": "Representa uma única chamada no sistema.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the call."
+          "description": "ID único da chamada."
         },
-        "senha": {
+        "tutor": {
           "type": "string",
-          "description": "The ticket number for the call (e.g., N123 or P045)."
+          "description": "Nome do tutor do pet."
         },
-        "guiche": {
+        "pet": {
           "type": "string",
-          "description": "The service window or location for the call."
+          "description": "Nome do pet."
         },
-        "tipo": {
+        "local": {
           "type": "string",
-          "description": "The type of call (e.g., NORMAL, PRIORITARIA).",
-          "format": "string"
+          "description": "Nome do local para onde a chamada é direcionada (ex: Consultório 1)."
         },
-        "timestamp": {
+        "localId": {
           "type": "string",
-          "description": "The date and time the call was created.",
-          "format": "date-time"
+          "description": "ID do documento do local."
+        },
+        "prioridade": {
+          "type": "string",
+          "description": "Tipo de chamada (N para Normal, P para Prioritária).",
+          "enum": ["N", "P"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de quando a chamada foi criada."
         }
       },
-      "required": [
-        "id",
-        "senha",
-        "guiche",
-        "tipo"
-      ]
+      "required": ["tutor", "pet", "local", "localId", "prioridade", "createdAt"]
     },
-    "Painel": {
+    "Local": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Painel",
+      "title": "Local",
       "type": "object",
-      "description": "Represents the state of the call panel, including the current call and call history.",
+      "description": "Representa um local de atendimento (ex: Consultório, Recepção).",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the panel state."
+          "description": "ID único do local."
         },
-        "chamadaPrincipalId": {
+        "nome": {
           "type": "string",
-          "description": "Reference to the current Chamada (Relationship: Painel 1:1 Chamada)"
-        },
-        "historicoChamadasIds": {
-          "type": "array",
-          "description": "References to previous Chamadas (Relationship: Painel 1:N Chamada)",
-          "items": {
-            "type": "string"
-          }
+          "description": "Nome do local de atendimento."
         }
       },
-      "required": [
-        "id",
-        "chamadaPrincipalId",
-        "historicoChamadasIds"
-      ]
+      "required": ["nome"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["anonymous"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/panels/{panelId}",
-        "definition": {
-          "entityName": "Painel",
-          "schema": {
-            "$ref": "#/backend/entities/Painel"
-          },
-          "description": "Stores panel states including the current call and call history.",
-          "params": [
-            {
-              "name": "panelId",
-              "description": "Unique identifier for the panel state."
-            }
-          ]
-        }
-      },
+     "structure": [
       {
         "path": "/chamadas/{chamadaId}",
         "definition": {
@@ -96,16 +69,31 @@
           "schema": {
             "$ref": "#/backend/entities/Chamada"
           },
-          "description": "Stores individual call records with details like ticket number, service window, and call type.",
+          "description": "Armazena os registros individuais de chamadas.",
           "params": [
             {
               "name": "chamadaId",
-              "description": "Unique identifier for the call."
+              "description": "ID único da chamada."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/locais/{localId}",
+        "definition": {
+          "entityName": "Local",
+          "schema": {
+            "$ref": "#/backend/entities/Local"
+          },
+          "description": "Armazena os locais de atendimento disponíveis.",
+          "params": [
+            {
+              "name": "localId",
+              "description": "ID único do local."
             }
           ]
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to manage call data and panel information. The structure prioritizes simplicity and avoids hierarchical authorization, as no specific authorization requirements were provided in the prompt. Given the lack of authentication or authorization details, the structure focuses on organizing the data for the 'Painel de Chamadas Web' application.\n\n1.  **Painel:** The `Painel` entity is stored in a `panels` collection.  Each document represents the state of a panel, including the current `chamadaPrincipalId` and an array of `historicoChamadasIds`. \n2.  **Chamada:** The `Chamada` entities are stored in a `chamadas` collection. Each document holds call details such as `senha`, `guiche`, and `tipo`.\n\nSince there are no specific access control requirements, authorization independence isn't explicitly addressed through denormalization in this structure. Similarly, QAPs are not relevant since no filtering or listing requirements were specified, and no authentication mechanism beyond anonymous access was indicated."
+    ]
   }
 }

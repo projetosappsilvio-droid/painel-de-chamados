@@ -1,50 +1,79 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
-import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import type { Chamada } from "@/app/types";
+import { collection, query, orderBy, limit, Timestamp, where } from "firebase/firestore";
+import { useFirestore, useCollection, useMemoFirebase, useDoc } from "@/firebase";
+import type { Chamada, Local } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff, Home, Volume2, BellRing } from 'lucide-react';
+import { Loader2, MonitorOff, Home, Volume2, BellRing, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 export default function PainelPage() {
   const firestore = useFirestore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const localId = searchParams.get('localId');
+
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
-
+  const [local, setLocal] = useState<Local | null>(null);
+  const [loadingLocal, setLoadingLocal] = useState(true);
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
 
-  const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, "chamadas"), orderBy("createdAt", "desc"), limit(4));
-  }, [firestore]);
+   const localRef = useMemoFirebase(() => {
+    if (!firestore || !localId) return null;
+    return doc(firestore, 'locais', localId);
+  }, [firestore, localId]);
 
-  const { data: chamadas, isLoading: loading } = useCollection<Chamada>(chamadasQuery);
+  const { data: localData, isLoading: isDocLoading } = useDoc<Local>(localRef);
+
+  useEffect(() => {
+    if (!isDocLoading) {
+      if (localData) {
+        setLocal(localData);
+      }
+      setLoadingLocal(false);
+    }
+  }, [localData, isDocLoading]);
+  
+  useEffect(() => {
+    if (!localId) {
+      router.push('/selecionar-local?next=/painel');
+    }
+  }, [localId, router]);
+
+
+  const chamadasQuery = useMemoFirebase(() => {
+    if (!firestore || !localId) return null;
+    return query(
+      collection(firestore, "chamadas"),
+      where("localId", "==", localId),
+      orderBy("createdAt", "desc"),
+      limit(4)
+    );
+  }, [firestore, localId]);
+
+  const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
-    // Tenta tocar e pausar o áudio de ALERTA para "desbloquear" a permissão no navegador
     if (alertAudioRef.current) {
       const promise = alertAudioRef.current.play();
       if (promise !== undefined) {
         promise.then(() => {
           alertAudioRef.current?.pause();
           alertAudioRef.current!.currentTime = 0;
-        }).catch(() => {
-          // O play automático falhou, o que é esperado em alguns casos.
-          // O clique do usuário no botão já conta como a interação necessária.
-        });
+        }).catch(() => {});
       }
     }
   };
@@ -90,7 +119,7 @@ export default function PainelPage() {
                             alertAudioRef.current.addEventListener('ended', onAlertEnded);
                         }).catch(e => {
                             console.error("Error playing alert sound:", e);
-                            playNarration(); // Tenta tocar a narração mesmo se o alerta falhar
+                            playNarration();
                         });
                     } else {
                         playNarration();
@@ -104,12 +133,12 @@ export default function PainelPage() {
     }
 }, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
   
-  if (loading) {
+  if (loadingChamadas || loadingLocal || !localId) {
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
             <div className="flex items-center gap-2 text-lg text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span>Carregando painel...</span>
+                <span>{localId ? `Carregando painel para ${local?.nome || 'local'}...` : 'Redirecionando...'}</span>
             </div>
         </div>
     );
@@ -144,12 +173,18 @@ export default function PainelPage() {
           <Volume2 className={`h-6 w-6 ${isNarrationEnabled ? 'text-primary' : 'text-muted-foreground'}`} />
            <span className="sr-only">{isNarrationEnabled ? "Desativar Narração" : "Ativar Narração"}</span>
         </Button>
+         <Link href="/configuracoes" passHref>
+          <Button variant="ghost" size="icon" title="Configurações">
+            <Settings className="h-6 w-6" />
+            <span className="sr-only">Configurações</span>
+          </Button>
+        </Link>
       </div>
 
       <div className="flex-1 p-4 md:p-8 lg:p-12">
         <header className="mb-8 md:mb-12">
           <h1 className="text-4xl md:text-5xl font-extrabold text-foreground font-headline text-center">Painel de Chamadas</h1>
-          <p className="text-muted-foreground text-center mt-2">Acompanhe as senhas chamadas em tempo real.</p>
+          <p className="text-muted-foreground text-center mt-2">{local?.nome || 'Acompanhe as senhas chamadas em tempo real.'}</p>
         </header>
         
         <div className="max-w-7xl mx-auto">
@@ -161,7 +196,7 @@ export default function PainelPage() {
                   <div className="flex flex-col items-center justify-center text-center bg-card shadow-lg rounded-lg p-12 min-h-[350px]">
                       <MonitorOff className="h-24 w-24 text-muted-foreground/50 mb-4" />
                       <h3 className="text-3xl font-bold text-foreground">Aguardando Chamada</h3>
-                      <p className="text-muted-foreground mt-2">Nenhuma senha foi chamada ainda.</p>
+                      <p className="text-muted-foreground mt-2">Nenhuma senha foi chamada neste local ainda.</p>
                   </div>
                 )}
             </section>

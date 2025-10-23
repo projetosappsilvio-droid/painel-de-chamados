@@ -13,11 +13,11 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BellRing, Loader2, Star } from "lucide-react";
+import { BellRing, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
+// O campo 'local' foi removido pois agora é determinado pela página
 const formSchema = z.object({
     tutor: z.string().min(2, {
         message: "O nome do tutor deve ter pelo menos 2 caracteres."
@@ -25,14 +25,11 @@ const formSchema = z.object({
     pet: z.string().min(2, {
         message: "O nome do pet deve ter pelo menos 2 caracteres."
     }),
-    local: z.string().min(1, {
-        message: "O local é obrigatório."
-    }),
     prioridade: z.enum(["N", "P"]),
 });
 
 interface NovaChamadaFormProps {
-    onNovaChamada: (data: z.infer<typeof formSchema>) => Promise<void>;
+    onNovaChamada: (data: Omit<z.infer<typeof formSchema>, 'local'>) => Promise<void>;
 }
 
 export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps) {
@@ -42,7 +39,6 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
         defaultValues: {
             tutor: "",
             pet: "",
-            local: "",
             prioridade: "N",
         },
     });
@@ -69,98 +65,77 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
     }
 
     return (
-        <Card className="shadow-lg">
-            <CardHeader>
-                <CardTitle>Nova Chamada</CardTitle>
-                <CardDescription>Insira os dados para realizar uma nova chamada no painel.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                        <FormField
-                            control={form.control}
-                            name="tutor"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Tutor</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Ex: João da Silva" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="pet"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Pet</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Ex: Rex" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="local"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Local</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Ex: Consultório 2" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="prioridade"
-                            render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                <FormLabel>Prioridade</FormLabel>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <FormField
+                    control={form.control}
+                    name="tutor"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Tutor</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Ex: João da Silva" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
+                    name="pet"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Pet</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Ex: Rex" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="prioridade"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                        <FormLabel>Prioridade</FormLabel>
+                        <FormControl>
+                            <RadioGroup
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            className="flex items-center space-x-4"
+                            >
+                            <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                    <RadioGroup
-                                    onValueChange={field.onChange}
-                                    defaultValue={field.value}
-                                    className="flex items-center space-x-4"
-                                    >
-                                    <FormItem className="flex items-center space-x-2 space-y-0">
-                                        <FormControl>
-                                        <RadioGroupItem value="N" />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                        Normal
-                                        </FormLabel>
-                                    </FormItem>
-                                    <FormItem className="flex items-center space-x-2 space-y-0">
-                                        <FormControl>
-                                        <RadioGroupItem value="P" />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                        Prioritário
-                                        </FormLabel>
-                                    </FormItem>
-                                    </RadioGroup>
+                                <RadioGroupItem value="N" />
                                 </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-                            {isSubmitting ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                                <BellRing className="mr-2 h-4 w-4" />
-                            )}
-                            Chamar
-                        </Button>
-                    </form>
-                </Form>
-            </CardContent>
-        </Card>
+                                <FormLabel className="font-normal">
+                                Normal
+                                </FormLabel>
+                            </FormItem>
+                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                <FormControl>
+                                <RadioGroupItem value="P" />
+                                </FormControl>
+                                <FormLabel className="font-normal">
+                                Prioritário
+                                </FormLabel>
+                            </FormItem>
+                            </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <BellRing className="mr-2 h-4 w-4" />
+                    )}
+                    Chamar
+                </Button>
+            </form>
+        </Form>
     );
 }
