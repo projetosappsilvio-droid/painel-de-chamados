@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -7,7 +8,9 @@ import type { Chamada } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff } from 'lucide-react';
+import { Loader2, MonitorOff, Home } from 'lucide-react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 export default function PainelPage() {
   const firestore = useFirestore();
@@ -52,7 +55,13 @@ export default function PainelPage() {
   }
 
   return (
-    <main className="flex min-h-screen w-full bg-background font-body">
+    <main className="relative flex min-h-screen w-full bg-background font-body">
+      <Link href="/" passHref>
+        <Button variant="ghost" size="icon" className="absolute top-4 left-4 z-10">
+          <Home className="h-6 w-6" />
+          <span className="sr-only">Voltar para a página inicial</span>
+        </Button>
+      </Link>
       <div className="flex-1 p-4 md:p-8 lg:p-12">
         <header className="mb-8 md:mb-12">
           <h1 className="text-4xl md:text-5xl font-extrabold text-foreground font-headline text-center">Painel de Chamadas</h1>
