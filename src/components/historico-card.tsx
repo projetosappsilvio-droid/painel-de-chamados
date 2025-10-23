@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import type { Chamada } from "@/app/page";
+import type { Chamada } from "@/app/types";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 

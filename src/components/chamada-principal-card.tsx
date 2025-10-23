@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { User, Star } from "lucide-react";
-import type { Chamada } from "@/app/page";
+import type { Chamada } from "@/app/types";
 import { cn } from "@/lib/utils";
 
 interface ChamadaPrincipalCardProps {

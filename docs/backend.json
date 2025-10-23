@@ -1,0 +1,41 @@
+{
+    "entities": {
+        "chamada": {
+            "title": "Chamada",
+            "description": "Representa uma chamada de senha no painel.",
+            "type": "object",
+            "properties": {
+                "senha": {
+                    "type": "string",
+                    "description": "O código da senha (ex: N123, P45)."
+                },
+                "guiche": {
+                    "type": "string",
+                    "description": "O número do guichê de atendimento."
+                },
+                "tipo": {
+                    "type": "string",
+                    "description": "O tipo de atendimento.",
+                    "enum": ["NORMAL", "PRIORITARIA"]
+                },
+                "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "A data e hora em que a chamada foi criada."
+                }
+            },
+            "required": ["senha", "guiche", "tipo", "createdAt"]
+        }
+    },
+    "auth": {
+        "providers": []
+    },
+    "firestore": {
+        "/chamadas/{chamadaId}": {
+            "schema": {
+                "$ref": "#/entities/chamada"
+            },
+            "description": "Coleção que armazena todas as chamadas de senha."
+        }
+    }
+}

@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BellRing } from "lucide-react";
+import { BellRing, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
     senha: z.string().regex(/^[NPnp]\d{1,5}$/, {
@@ -27,10 +28,11 @@ const formSchema = z.object({
 });
 
 interface NovaChamadaFormProps {
-    onNovaChamada: (data: { senha: string; guiche: string }) => void;
+    onNovaChamada: (data: { senha: string; guiche: string }) => Promise<void>;
 }
 
 export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps) {
+    const { toast } = useToast();
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -39,13 +41,28 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
         },
     });
 
-    function onSubmit(values: z.infer<typeof formSchema>) {
-        onNovaChamada({
-            senha: values.senha.toUpperCase(),
-            guiche: values.guiche
-        });
-        form.reset();
-        form.setFocus("senha");
+    const { isSubmitting } = form.formState;
+
+    async function onSubmit(values: z.infer<typeof formSchema>) {
+        try {
+            await onNovaChamada({
+                senha: values.senha.toUpperCase(),
+                guiche: values.guiche
+            });
+            toast({
+                title: "Sucesso!",
+                description: `Senha ${values.senha.toUpperCase()} chamada para o guichê ${values.guiche}.`,
+            });
+            form.reset();
+            form.setFocus("senha");
+        } catch (error) {
+            console.error("Erro ao chamar senha:", error);
+            toast({
+                variant: "destructive",
+                title: "Erro",
+                description: "Não foi possível realizar a chamada. Tente novamente.",
+            });
+        }
     }
 
     return (
@@ -83,8 +100,13 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                                 </FormItem>
                             )}
                         />
-                        <Button type="submit" className="w-full" size="lg">
-                            <BellRing className="mr-2 h-4 w-4" /> Chamar Senha
+                        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+                            {isSubmitting ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <BellRing className="mr-2 h-4 w-4" />
+                            )}
+                            Chamar Senha
                         </Button>
                     </form>
                 </Form>
