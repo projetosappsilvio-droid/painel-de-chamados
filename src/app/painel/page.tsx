@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, orderBy, limit, onSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, limit, onSnapshot, Timestamp } from "firebase/firestore";
 import { useFirestore } from "@/firebase";
 import type { Chamada } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
@@ -25,7 +25,14 @@ export default function PainelPage() {
     const q = query(chamadasRef, orderBy("createdAt", "desc"), limit(4));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const chamadas = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chamada));
+      const chamadas = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return { 
+          id: doc.id, 
+          ...data,
+          createdAt: data.createdAt as Timestamp, // Cast here after fetching
+        } as Chamada;
+      });
       
       if (chamadas.length > 0) {
         setChamadaPrincipal(chamadas[0]);

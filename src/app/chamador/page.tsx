@@ -12,18 +12,14 @@ import { Home } from 'lucide-react';
 export default function ChamadorPage() {
   const firestore = useFirestore();
 
-  const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; local: string }) => {
+  const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; local: string; prioridade: "N" | "P" }) => {
     if (!firestore) {
       throw new Error("Firestore is not initialized");
     }
 
-    const newCall: Omit<Chamada, 'id' | 'createdAt'> = {
-      ...novaChamada,
-    };
-
     const chamadasCollection = collection(firestore, 'chamadas');
     await addDoc(chamadasCollection, {
-      ...newCall,
+      ...novaChamada,
       createdAt: serverTimestamp(),
     });
   };

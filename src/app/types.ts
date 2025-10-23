@@ -1,9 +1,10 @@
-import { Timestamp } from "firebase/firestore";
+import { FieldValue, Timestamp } from "firebase/firestore";
 
 export interface Chamada {
   id?: string;
   tutor: string;
   pet: string;
   local: string;
-  createdAt: Timestamp;
+  prioridade: "N" | "P";
+  createdAt: Timestamp | FieldValue;
 }
