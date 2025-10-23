@@ -69,7 +69,7 @@ export default function PainelPage() {
                     const playNarration = async () => {
                         if (isNarrationEnabled && ttsAudioRef.current) {
                             try {
-                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao local ${novaChamadaPrincipal.local}.`;
+                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
                                 const response = await narrateCall(textToNarrate);
                                 if (response.media) {
                                     ttsAudioRef.current.src = response.media;
