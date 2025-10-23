@@ -60,12 +60,15 @@ export default function PainelPage() {
 
           // Play alert sound and then narration
             const playNarration = async () => {
-              if (isNarrationEnabled) {
+              if (isNarrationEnabled && ttsAudioRef.current) {
                 try {
                   const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao local ${novaChamadaPrincipal.local}.`;
                   const response = await narrateCall(textToNarrate);
                    if (response.media) {
-                    setAudioUrl(response.media);
+                    // Set the src and play directly
+                    ttsAudioRef.current.src = response.media;
+                    ttsAudioRef.current.load();
+                    ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
                   }
                 } catch (error) {
                   console.error("Error generating narration:", error);
@@ -95,14 +98,6 @@ export default function PainelPage() {
       }
     }
   }, [chamadas, isNarrationEnabled, isAudioEnabled]);
-
-  useEffect(() => {
-    if (audioUrl && ttsAudioRef.current && isAudioEnabled) {
-        ttsAudioRef.current.src = audioUrl;
-        ttsAudioRef.current.load();
-        ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
-    }
-  }, [audioUrl, isAudioEnabled]);
   
   if (loading) {
     return (
@@ -182,7 +177,7 @@ export default function PainelPage() {
         </div>
       </div>
       <audio ref={alertAudioRef} src="https://cdn.pixabay.com/audio/2021/08/04/audio_a4b2a8a86a.mp3" preload="auto"></audio>
-      <audio ref={ttsAudioRef} src={audioUrl || undefined} preload="auto" />
+      <audio ref={ttsAudioRef} preload="auto" />
     </main>
   );
 }
