@@ -18,7 +18,6 @@ export default function PainelPage() {
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
 
 
@@ -35,69 +34,75 @@ export default function PainelPage() {
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
-    // Tenta tocar e pausar um áudio para "desbloquear" a permissão no navegador
+    // Tenta tocar e pausar o áudio de ALERTA para "desbloquear" a permissão no navegador
     if (alertAudioRef.current) {
-      alertAudioRef.current.play().catch(() => {});
-      alertAudioRef.current.pause();
-      alertAudioRef.current.currentTime = 0;
+      const promise = alertAudioRef.current.play();
+      if (promise !== undefined) {
+        promise.then(() => {
+          alertAudioRef.current?.pause();
+          alertAudioRef.current!.currentTime = 0;
+        }).catch(() => {
+          // O play automático falhou, o que é esperado em alguns casos.
+          // O clique do usuário no botão já conta como a interação necessária.
+        });
+      }
     }
   };
 
   useEffect(() => {
-    if (chamadas && isAudioEnabled) {
-      const chamadasComTimestamp = chamadas.map(c => ({
-        ...c,
-        createdAt: c.createdAt as Timestamp,
-      }));
+    if (chamadas) {
+        const chamadasComTimestamp = chamadas.map(c => ({
+            ...c,
+            createdAt: c.createdAt as Timestamp,
+        }));
 
-      if (chamadasComTimestamp.length > 0) {
-        const novaChamadaPrincipal = chamadasComTimestamp[0];
-        // Only update and play sound if it's a new call
-        if (novaChamadaPrincipal.id !== lastPlayedId.current) {
-          setChamadaPrincipal(novaChamadaPrincipal);
-          setHistoricoChamadas(chamadasComTimestamp.slice(1));
-          lastPlayedId.current = novaChamadaPrincipal.id;
+        if (chamadasComTimestamp.length > 0) {
+            const novaChamadaPrincipal = chamadasComTimestamp[0];
 
-          // Play alert sound and then narration
-            const playNarration = async () => {
-              if (isNarrationEnabled && ttsAudioRef.current) {
-                try {
-                  const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao local ${novaChamadaPrincipal.local}.`;
-                  const response = await narrateCall(textToNarrate);
-                   if (response.media) {
-                    // Set the src and play directly
-                    ttsAudioRef.current.src = response.media;
-                    ttsAudioRef.current.load();
-                    ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
-                  }
-                } catch (error) {
-                  console.error("Error generating narration:", error);
-                }
-              }
-            };
+            if (novaChamadaPrincipal.id !== chamadaPrincipal?.id) {
+                setChamadaPrincipal(novaChamadaPrincipal);
+                setHistoricoChamadas(chamadasComTimestamp.slice(1));
 
-            if (alertAudioRef.current) {
-              alertAudioRef.current.play().then(() => {
-                  // After the alert sound finishes, play the narration.
-                  // We need to use 'ended' event listener for robust chain-playing.
-                  if (alertAudioRef.current) {
-                    const onAlertEnded = () => {
-                        playNarration();
-                        alertAudioRef.current?.removeEventListener('ended', onAlertEnded);
+                if (isAudioEnabled && novaChamadaPrincipal.id !== lastPlayedId.current) {
+                    lastPlayedId.current = novaChamadaPrincipal.id;
+
+                    const playNarration = async () => {
+                        if (isNarrationEnabled && ttsAudioRef.current) {
+                            try {
+                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao local ${novaChamadaPrincipal.local}.`;
+                                const response = await narrateCall(textToNarrate);
+                                if (response.media) {
+                                    ttsAudioRef.current.src = response.media;
+                                    ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
+                                }
+                            } catch (error) {
+                                console.error("Error generating narration:", error);
+                            }
+                        }
                     };
-                    alertAudioRef.current.addEventListener('ended', onAlertEnded);
-                  }
-              }).catch(e => console.error("Error playing alert:", e));
-            } else {
-               playNarration();
+
+                    if (alertAudioRef.current) {
+                        alertAudioRef.current.play().then(() => {
+                            const onAlertEnded = () => {
+                                playNarration();
+                                alertAudioRef.current?.removeEventListener('ended', onAlertEnded);
+                            };
+                            alertAudioRef.current.addEventListener('ended', onAlertEnded);
+                        }).catch(e => {
+                            console.error("Error playing alert sound:", e);
+                            playNarration(); // Tenta tocar a narração mesmo se o alerta falhar
+                        });
+                    } else {
+                        playNarration();
+                    }
+                }
             }
+        } else {
+            setChamadaPrincipal(null);
+            setHistoricoChamadas([]);
         }
-      } else {
-        setChamadaPrincipal(null);
-        setHistoricoChamadas([]);
-      }
     }
-  }, [chamadas, isNarrationEnabled, isAudioEnabled]);
+}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
   
   if (loading) {
     return (
