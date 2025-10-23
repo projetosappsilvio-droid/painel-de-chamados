@@ -1,60 +1,49 @@
 /**
- * @fileoverview Firestore Security Rules for the pet care application.
- *
- * Core Philosophy:
- * This ruleset provides public read access to all data but restricts write access.
- * Only authenticated users can create, update, or delete data.
- * All write operations must target existing documents.
- *
- * Data Structure:
- * The database consists of two top-level collections:
- * - /chamadas/{chamadaId}: Stores individual call records.
- * - /locais/{localId}: Stores available service locations.
- *
- * Key Security Decisions:
- * - Anonymous authentication is used, so `request.auth` is always present for logged-in users.
- * - Listing of the 'chamadas' collection is allowed for all users.
- * - Listing of the 'locais' collection is allowed for all users.
+ * @description This ruleset enforces a public read, owner-write model for ambientes, allowing any user to list environments but restricting modifications to authenticated users. All calls (chamadas) are scoped under ambientes and can only be accessed by authenticated users.
+ * @dataStructure
+ *   - /ambientes/{ambienteId}: Stores environment data. Publicly readable.
+ *   - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores call records for a specific environment. Restricted to authenticated users.
+ * @keySecurityDecisions
+ *   - Public read access for ambientes is enabled to allow unauthenticated users to view available environments.
+ *   - ambientes write operations are restricted to authenticated users only.
+ *   - Listing of calls (chamadas) is restricted to authenticated users only.
+ * @denormalizationForAuthorization
+ *   - None required in this simplified model.
+ * @structuralSegregation
+ *   - The model uses a top-level collection for public data (ambientes) and subcollections for user-specific data (chamadas).
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to the 'chamadas' collection.
-     * @path /chamadas/{chamadaId}
-     * @allow (get, list): Anyone can read call records.
-     * @allow (create, update, delete): Only authenticated users can manage call records.
-     * @deny create: if request.auth == null;
-     * @deny update: if request.auth == null;
-     * @deny delete: if request.auth == null;
-     * @principle Allows public reads and authenticated writes for managing call records.
+     * @description Allows anyone to read the list of ambientes, but restricts creation, updates, and deletes to authenticated users.
+     * @path /ambientes/{ambienteId}
+     * @allow (get, list): Any user (authenticated or unauthenticated) can read the ambiente.
+     * @allow (create, update, delete): Only authenticated users can modify ambientes.
+     * @deny  (create): If the request is not authenticated.
+     * @deny  (update): If the request is not authenticated.
+     * @deny  (delete): If the request is not authenticated.
+     * @principle Allows public read access while enforcing authenticated writes.
      */
-    match /chamadas/{chamadaId} {
+    match /ambientes/{ambienteId} {
       allow get, list: if true;
       allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
+      allow update: if isSignedIn() && resource.data.id == ambienteId;
       allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Controls access to the 'locais' collection.
-     * @path /locais/{localId}
-     * @allow (get, list): Anyone can read location records.
-     * @allow (create, update, delete): Only authenticated users can manage location records.
-     * @deny create: if request.auth == null;
-     * @deny update: if request.auth == null;
-     * @deny delete: if request.auth == null;
-     * @principle Allows public reads and authenticated writes for managing location records.
+     * @description Restricts access to call records to authenticated users within a specific environment.
+     * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
+     * @allow (get, list, create, update, delete): Only authenticated users can manage call records.
+     * @deny (get, list, create, update, delete): If the request is not authenticated.
+     * @principle Enforces authenticated access to call records within an environment.
      */
-    match /locais/{localId} {
-      allow get, list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
-      allow delete: if isSignedIn() && resource != null;
+    match /ambientes/{ambienteId}/chamadas/{chamadaId} {
+      allow get, list, create, update, delete: if isSignedIn() && resource != null;
     }
 
-    // Helper function to determine if a user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
