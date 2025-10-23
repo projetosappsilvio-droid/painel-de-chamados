@@ -1,49 +1,57 @@
 /**
- * @fileoverview Firestore Security Rules for the 'Painel de Chamadas Web' application.
+ * @file Overview
+ * This ruleset is designed for an application managing calls (Chamadas) directed to specific locations (Locais).
  *
  * Core Philosophy:
- * This ruleset defaults to open access for reads and writes.
- * This is ONLY suitable for prototyping and MUST be updated for production use.
+ * The security model prioritizes simplicity and ease of use during prototyping.
+ * The design is very permissive, allowing unauthenticated users to read all `locais`, but restricts writes to all entities.
  *
  * Data Structure:
- * - /panels/{panelId}: Stores panel states including the current call and call history.
- * - /chamadas/{chamadaId}: Stores individual call records with details like ticket number, service window, and call type.
+ * The Firestore database consists of two top-level collections: `chamadas` and `locais`.
+ * - `/chamadas/{chamadaId}`: Stores individual call records.
+ * - `/locais/{localId}`: Stores information about each location.
  *
  * Key Security Decisions:
- * - No user authentication is enforced. All users, including unauthenticated ones, can read and write data.
- * - Data validation is minimal and focuses on preventing unintended path mismatches.
- *
- * WARNING: This configuration is insecure and intended only for rapid prototyping.
- *          It must be replaced with a proper authentication and authorization strategy before deployment.
+ * - Unauthenticated users can read `locais`, supporting the use case where a user needs to see available locations before creating a call.
+ * - No write access is granted in these rules. All write operations are denied to ensure data integrity during prototyping.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows read and write access to the 'panels' collection for all users.
-     * @path /panels/{panelId}
-     * @allow (get, list) Any user can read any panel.
-     * @allow (create, update, delete) Any user can create, update, or delete any panel.
-     * @deny None. This rule is permissive and intended for prototyping only.
-     * @principle Open access for prototyping.
+     * @description Controls access to the 'chamadas' collection.
+     * @path /chamadas/{chamadaId}
+     * @allow (none) No create is allowed.
+     * @deny (create) Any unauthenticated user attempts to create a call.
+     * @principle No writes are allowed during prototyping.
      */
-    match /panels/{panelId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+    match /chamadas/{chamadaId} {
+      // Read rules
+      allow get: if false;
+      allow list: if false;
+
+      // Write rules
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Allows read and write access to the 'chamadas' collection for all users.
-     * @path /chamadas/{chamadaId}
-     * @allow (get, list) Any user can read any call record.
-     * @allow (create, update, delete) Any user can create, update, or delete any call record.
-     * @deny None. This rule is permissive and intended for prototyping only.
-     * @principle Open access for prototyping.
+     * @description Controls access to the 'locais' collection.
+     * @path /locais/{localId}
+     * @allow (get, list) Any unauthenticated user can read.
+     * @deny (create, update, delete) All writes are denied.
+     * @principle Allows public read access for location information.
      */
-    match /chamadas/{chamadaId} {
+    match /locais/{localId} {
+      // Read rules - allow anyone to read the locations
       allow get, list: if true;
-      allow create, update, delete: if true;
+
+      // Write rules - no one can modify locations
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }
