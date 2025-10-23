@@ -8,14 +8,13 @@ import type { Chamada } from '@/app/types';
 export default function ChamadorPage() {
   const firestore = useFirestore();
 
-  const handleNovaChamada = async (novaChamada: { senha: string; guiche: string }) => {
+  const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; local: string }) => {
     if (!firestore) {
       throw new Error("Firestore is not initialized");
     }
 
     const newCall: Omit<Chamada, 'id' | 'createdAt'> = {
       ...novaChamada,
-      tipo: novaChamada.senha.toUpperCase().startsWith('P') ? 'PRIORITARIA' : 'NORMAL',
     };
 
     const chamadasCollection = collection(firestore, 'chamadas');

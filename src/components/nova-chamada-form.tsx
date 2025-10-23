@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -19,16 +18,19 @@ import { BellRing, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
-    senha: z.string().regex(/^[NPnp]\d{1,5}$/, {
-        message: "Formato inválido. Use N ou P seguido de números (ex: N123, P45)."
+    tutor: z.string().min(2, {
+        message: "O nome do tutor deve ter pelo menos 2 caracteres."
     }),
-    guiche: z.string().regex(/^\d{1,3}$/, {
-        message: "Guichê deve ser um número."
+    pet: z.string().min(2, {
+        message: "O nome do pet deve ter pelo menos 2 caracteres."
+    }),
+    local: z.string().min(1, {
+        message: "O local é obrigatório."
     }),
 });
 
 interface NovaChamadaFormProps {
-    onNovaChamada: (data: { senha: string; guiche: string }) => Promise<void>;
+    onNovaChamada: (data: { tutor: string; pet: string; local: string }) => Promise<void>;
 }
 
 export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps) {
@@ -36,8 +38,9 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            senha: "",
-            guiche: "",
+            tutor: "",
+            pet: "",
+            local: "",
         },
     });
 
@@ -45,18 +48,15 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         try {
-            await onNovaChamada({
-                senha: values.senha.toUpperCase(),
-                guiche: values.guiche
-            });
+            await onNovaChamada(values);
             toast({
                 title: "Sucesso!",
-                description: `Senha ${values.senha.toUpperCase()} chamada para o guichê ${values.guiche}.`,
+                description: `Chamada para ${values.tutor} realizada com sucesso.`,
             });
             form.reset();
-            form.setFocus("senha");
+            form.setFocus("tutor");
         } catch (error) {
-            console.error("Erro ao chamar senha:", error);
+            console.error("Erro ao chamar:", error);
             toast({
                 variant: "destructive",
                 title: "Erro",
@@ -69,19 +69,19 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
         <Card className="shadow-lg">
             <CardHeader>
                 <CardTitle>Nova Chamada</CardTitle>
-                <CardDescription>Insira a senha e o guichê para chamar no painel.</CardDescription>
+                <CardDescription>Insira os dados para realizar uma nova chamada no painel.</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                         <FormField
                             control={form.control}
-                            name="senha"
+                            name="tutor"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Senha</FormLabel>
+                                    <FormLabel>Tutor</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Ex: N123 ou P45" {...field} />
+                                        <Input placeholder="Ex: João da Silva" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -89,12 +89,25 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                         />
                         <FormField
                             control={form.control}
-                            name="guiche"
+                            name="pet"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Guichê</FormLabel>
+                                    <FormLabel>Pet</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Ex: 5" type="number" {...field} />
+                                        <Input placeholder="Ex: Rex" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="local"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Local</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Ex: Consultório 2" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -106,7 +119,7 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                             ) : (
                                 <BellRing className="mr-2 h-4 w-4" />
                             )}
-                            Chamar Senha
+                            Chamar
                         </Button>
                     </form>
                 </Form>

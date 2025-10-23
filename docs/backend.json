@@ -2,21 +2,20 @@
     "entities": {
         "chamada": {
             "title": "Chamada",
-            "description": "Representa uma chamada de senha no painel.",
+            "description": "Representa uma chamada no painel.",
             "type": "object",
             "properties": {
-                "senha": {
+                "tutor": {
                     "type": "string",
-                    "description": "O código da senha (ex: N123, P45)."
+                    "description": "O nome do tutor do pet."
                 },
-                "guiche": {
+                "pet": {
                     "type": "string",
-                    "description": "O número do guichê de atendimento."
+                    "description": "O nome do pet."
                 },
-                "tipo": {
+                "local": {
                     "type": "string",
-                    "description": "O tipo de atendimento.",
-                    "enum": ["NORMAL", "PRIORITARIA"]
+                    "description": "O local de atendimento (ex: Consultório 1)."
                 },
                 "createdAt": {
                     "type": "string",
@@ -24,7 +23,7 @@
                     "description": "A data e hora em que a chamada foi criada."
                 }
             },
-            "required": ["senha", "guiche", "tipo", "createdAt"]
+            "required": ["tutor", "pet", "local", "createdAt"]
         }
     },
     "auth": {
@@ -35,7 +34,7 @@
             "schema": {
                 "$ref": "#/entities/chamada"
             },
-            "description": "Coleção que armazena todas as chamadas de senha."
+            "description": "Coleção que armazena todas as chamadas."
         }
     }
 }
