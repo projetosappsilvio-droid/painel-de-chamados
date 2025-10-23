@@ -1,21 +1,29 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import type { Chamada } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff, Home } from 'lucide-react';
+import { Loader2, MonitorOff, Home, Volume2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { narrateCall } from '@/ai/flows/narrate-call-flow';
 
 export default function PainelPage() {
   const firestore = useFirestore();
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
+  const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
+  const [isSoundMuted, setIsSoundMuted] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+
+  const alertAudioRef = useRef<HTMLAudioElement>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement>(null);
+  const lastPlayedId = useRef<string | null>(null);
 
   const chamadasQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -28,18 +36,52 @@ export default function PainelPage() {
     if (chamadas) {
       const chamadasComTimestamp = chamadas.map(c => ({
         ...c,
-        createdAt: c.createdAt as Timestamp, // Cast here for component compatibility
+        createdAt: c.createdAt as Timestamp,
       }));
 
       if (chamadasComTimestamp.length > 0) {
-        setChamadaPrincipal(chamadasComTimestamp[0]);
-        setHistoricoChamadas(chamadasComTimestamp.slice(1));
+        const novaChamadaPrincipal = chamadasComTimestamp[0];
+        // Only update and play sound if it's a new call
+        if (novaChamadaPrincipal.id !== lastPlayedId.current) {
+          setChamadaPrincipal(novaChamadaPrincipal);
+          setHistoricoChamadas(chamadasComTimestamp.slice(1));
+          lastPlayedId.current = novaChamadaPrincipal.id;
+
+          // Play alert sound and then narration
+          if (!isSoundMuted) {
+            const playNarration = async () => {
+              if (isNarrationEnabled) {
+                try {
+                  const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao local ${novaChamadaPrincipal.local}.`;
+                  const response = await narrateCall(textToNarrate);
+                   if (response.media) {
+                    setAudioUrl(response.media);
+                  }
+                } catch (error) {
+                  console.error("Error generating narration:", error);
+                }
+              }
+            };
+
+            if (alertAudioRef.current) {
+              alertAudioRef.current.play().then(playNarration).catch(e => console.error("Error playing alert:", e));
+            } else {
+               playNarration();
+            }
+          }
+        }
       } else {
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
       }
     }
-  }, [chamadas]);
+  }, [chamadas, isNarrationEnabled, isSoundMuted]);
+
+  useEffect(() => {
+    if (audioUrl && ttsAudioRef.current) {
+      ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
+    }
+  }, [audioUrl]);
   
   if (loading) {
     return (
@@ -54,12 +96,24 @@ export default function PainelPage() {
 
   return (
     <main className="relative flex min-h-screen w-full bg-background font-body">
-      <Link href="/" passHref>
-        <Button variant="ghost" size="icon" className="absolute top-4 left-4 z-10">
-          <Home className="h-6 w-6" />
-          <span className="sr-only">Voltar para a página inicial</span>
+      <div className="absolute top-4 left-4 z-10 flex gap-2">
+        <Link href="/" passHref>
+          <Button variant="ghost" size="icon" >
+            <Home className="h-6 w-6" />
+            <span className="sr-only">Voltar para a página inicial</span>
+          </Button>
+        </Link>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={() => setIsNarrationEnabled(!isNarrationEnabled)}
+          title={isNarrationEnabled ? "Desativar Narração" : "Ativar Narração"}
+        >
+          <Volume2 className={`h-6 w-6 ${isNarrationEnabled ? 'text-primary' : 'text-muted-foreground'}`} />
+           <span className="sr-only">{isNarrationEnabled ? "Desativar Narração" : "Ativar Narração"}</span>
         </Button>
-      </Link>
+      </div>
+
       <div className="flex-1 p-4 md:p-8 lg:p-12">
         <header className="mb-8 md:mb-12">
           <h1 className="text-4xl md:text-5xl font-extrabold text-foreground font-headline text-center">Painel de Chamadas</h1>
@@ -95,6 +149,9 @@ export default function PainelPage() {
             )}
         </div>
       </div>
+      <audio ref={alertAudioRef} src="https://cdn.pixabay.com/audio/2021/08/04/audio_a4b2a8a86a.mp3" preload="auto"></audio>
+      {audioUrl && <audio ref={ttsAudioRef} src={audioUrl} preload="auto" />}
     </main>
   );
 }
+
