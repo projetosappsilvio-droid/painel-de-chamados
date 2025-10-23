@@ -44,7 +44,7 @@ export default function ChamadaPrincipalCard({ chamada }: ChamadaPrincipalCardPr
                 <p className={cn(
                   "text-6xl md:text-7xl font-extrabold",
                    isPrioridade ? "text-yellow-500" : "text-primary"
-                )}>{chamada.local}</p>
+                )}>{chamada.ambienteNome}</p>
             </CardContent>
         </Card>
     );

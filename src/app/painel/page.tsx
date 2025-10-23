@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { collection, query, orderBy, limit, Timestamp, where } from "firebase/firestore";
+import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from "@/firebase";
-import type { Chamada, Local } from "@/app/types";
+import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
@@ -12,56 +12,56 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { doc } from 'firebase/firestore';
 
 export default function PainelPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const localId = searchParams.get('localId');
+  const ambienteId = searchParams.get('ambienteId');
 
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
-  const [local, setLocal] = useState<Local | null>(null);
-  const [loadingLocal, setLoadingLocal] = useState(true);
+  const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
+  const [loadingAmbiente, setLoadingAmbiente] = useState(true);
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
 
-   const localRef = useMemoFirebase(() => {
-    if (!firestore || !localId) return null;
-    return doc(firestore, 'locais', localId);
-  }, [firestore, localId]);
+   const ambienteRef = useMemoFirebase(() => {
+    if (!firestore || !ambienteId) return null;
+    return doc(firestore, 'ambientes', ambienteId);
+  }, [firestore, ambienteId]);
 
-  const { data: localData, isLoading: isDocLoading } = useDoc<Local>(localRef);
+  const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
     if (!isDocLoading) {
-      if (localData) {
-        setLocal(localData);
+      if (ambienteData) {
+        setAmbiente(ambienteData);
       }
-      setLoadingLocal(false);
+      setLoadingAmbiente(false);
     }
-  }, [localData, isDocLoading]);
+  }, [ambienteData, isDocLoading]);
   
   useEffect(() => {
-    if (!localId) {
-      router.push('/selecionar-local?next=/painel');
+    if (!ambienteId) {
+      router.push('/');
     }
-  }, [localId, router]);
+  }, [ambienteId, router]);
 
 
   const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore || !localId) return null;
+    if (!firestore || !ambienteId) return null;
     return query(
-      collection(firestore, "chamadas"),
-      where("localId", "==", localId),
+      collection(firestore, "ambientes", ambienteId, "chamadas"),
       orderBy("createdAt", "desc"),
       limit(4)
     );
-  }, [firestore, localId]);
+  }, [firestore, ambienteId]);
 
   const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
 
@@ -98,7 +98,7 @@ export default function PainelPage() {
                     const playNarration = async () => {
                         if (isNarrationEnabled && ttsAudioRef.current) {
                             try {
-                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
+                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.ambienteNome}.`;
                                 const response = await narrateCall(textToNarrate);
                                 if (response.media) {
                                     ttsAudioRef.current.src = response.media;
@@ -131,14 +131,14 @@ export default function PainelPage() {
             setHistoricoChamadas([]);
         }
     }
-}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
+}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal, ambienteNome]);
   
-  if (loadingChamadas || loadingLocal || !localId) {
+  if (loadingChamadas || loadingAmbiente || !ambienteId) {
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
             <div className="flex items-center gap-2 text-lg text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span>{localId ? `Carregando painel para ${local?.nome || 'local'}...` : 'Redirecionando...'}</span>
+                <span>{ambienteId ? `Carregando painel para ${ambiente?.nome || 'ambiente'}...` : 'Redirecionando...'}</span>
             </div>
         </div>
     );
@@ -184,7 +184,7 @@ export default function PainelPage() {
       <div className="flex-1 p-4 md:p-8 lg:p-12">
         <header className="mb-8 md:mb-12">
           <h1 className="text-4xl md:text-5xl font-extrabold text-foreground font-headline text-center">Painel de Chamadas</h1>
-          <p className="text-muted-foreground text-center mt-2">{local?.nome || 'Acompanhe as senhas chamadas em tempo real.'}</p>
+          <p className="text-muted-foreground text-center mt-2">{ambiente?.nome || 'Acompanhe as senhas chamadas em tempo real.'}</p>
         </header>
         
         <div className="max-w-7xl mx-auto">
@@ -196,7 +196,7 @@ export default function PainelPage() {
                   <div className="flex flex-col items-center justify-center text-center bg-card shadow-lg rounded-lg p-12 min-h-[350px]">
                       <MonitorOff className="h-24 w-24 text-muted-foreground/50 mb-4" />
                       <h3 className="text-3xl font-bold text-foreground">Aguardando Chamada</h3>
-                      <p className="text-muted-foreground mt-2">Nenhuma senha foi chamada neste local ainda.</p>
+                      <p className="text-muted-foreground mt-2">Nenhuma senha foi chamada neste ambiente ainda.</p>
                   </div>
                 )}
             </section>

@@ -1,62 +1,87 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Monitor, Terminal, Settings } from "lucide-react";
-import Link from "next/link";
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Loader2, Settings, ChevronRight, Tv, TerminalSquare } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { Ambiente } from '@/app/types';
 
 export default function Home() {
+  const firestore = useFirestore();
+  const router = useRouter();
+
+  const ambientesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'ambientes'), orderBy('nome'));
+  }, [firestore]);
+
+  const { data: ambientes, isLoading } = useCollection<Ambiente>(ambientesQuery);
+
+  const handleSelectAmbiente = (ambienteId: string) => {
+    router.push(`/ambiente/${ambienteId}`);
+  };
+
   return (
-    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4 font-body">
+    <main className="relative flex min-h-screen flex-col items-center justify-center bg-gray-100 dark:bg-gray-900 p-4">
+      <Link href="/configuracoes" passHref>
+        <Button variant="ghost" size="icon" className="absolute top-4 right-4">
+          <Settings className="h-6 w-6" />
+          <span className="sr-only">Configurações</span>
+        </Button>
+      </Link>
       <div className="text-center mb-12">
-        <h1 className="text-5xl md:text-6xl font-extrabold text-foreground font-headline">Bem-vindo ao Painel de Chamadas</h1>
-        <p className="text-muted-foreground text-lg mt-4">Selecione uma das opções abaixo para continuar.</p>
+        <h1 className="text-5xl md:text-6xl font-extrabold text-foreground font-headline">Painel de Chamadas</h1>
+        <p className="text-muted-foreground text-lg mt-4">Selecione um ambiente para começar ou configure um novo.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl w-full">
-        <Link href="/selecionar-local?next=/painel" className="h-full">
-          <Card className="h-full transform transition-transform hover:scale-105 hover:shadow-xl cursor-pointer bg-card">
-            <CardHeader className="items-center text-center">
-              <Monitor className="h-12 w-12 text-primary mb-4" />
-              <CardTitle className="text-3xl">Painel de Visualização</CardTitle>
-              <CardDescription className="text-base">
-                Abra a tela que exibe as senhas chamadas em tempo real.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full" size="lg">Acessar Painel</Button>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/selecionar-local?next=/chamador" className="h-full">
-          <Card className="h-full transform transition-transform hover:scale-105 hover:shadow-xl cursor-pointer bg-card">
-            <CardHeader className="items-center text-center">
-              <Terminal className="h-12 w-12 text-accent mb-4" />
-              <CardTitle className="text-3xl">Terminal de Chamada</CardTitle>
-              <CardDescription className="text-base">
-                Abra o terminal para chamar novas senhas para atendimento.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full" size="lg" variant="secondary">Acessar Terminal</Button>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/configuracoes" className="h-full">
-          <Card className="h-full transform transition-transform hover:scale-105 hover:shadow-xl cursor-pointer bg-card">
-            <CardHeader className="items-center text-center">
-              <Settings className="h-12 w-12 text-muted-foreground mb-4" />
-              <CardTitle className="text-3xl">Configurações</CardTitle>
-              <CardDescription className="text-base">
-                Gerencie os locais de atendimento e painéis disponíveis.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full" size="lg" variant="outline">Configurar Locais</Button>
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+      <Card className="w-full max-w-2xl shadow-lg">
+        <CardHeader>
+          <CardTitle>Ambientes Disponíveis</CardTitle>
+          <CardDescription>Cada ambiente funciona de forma independente.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : ambientes && ambientes.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {ambientes.map((ambiente) => (
+                 <Card key={ambiente.id} className="hover:bg-muted/50">
+                   <CardHeader className="flex flex-row items-center justify-between p-4">
+                     <div>
+                      <CardTitle className="text-xl">{ambiente.nome}</CardTitle>
+                      <CardDescription>ID: {ambiente.id}</CardDescription>
+                     </div>
+                     <div className="flex gap-2">
+                       <Link href={`/painel?ambienteId=${ambiente.id}`} passHref>
+                         <Button variant="outline" size="icon" title="Acessar Painel">
+                           <Tv className="h-5 w-5" />
+                         </Button>
+                       </Link>
+                        <Link href={`/chamador?ambienteId=${ambiente.id}`} passHref>
+                          <Button variant="secondary" size="icon" title="Acessar Terminal">
+                            <TerminalSquare className="h-5 w-5" />
+                          </Button>
+                        </Link>
+                     </div>
+                   </CardHeader>
+                 </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center p-4">
+              <p className="text-muted-foreground mb-4">Nenhum ambiente foi cadastrado ainda.</p>
+              <Link href="/configuracoes" passHref>
+                <Button>Criar primeiro ambiente</Button>
+              </Link>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }

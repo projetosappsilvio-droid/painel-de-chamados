@@ -6,50 +6,50 @@ import { collection, addDoc, deleteDoc, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Plus, Trash, X, Home } from 'lucide-react';
+import { Loader2, Plus, Trash, Home } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { Local } from '@/app/types';
+import type { Ambiente } from '@/app/types';
 import Link from 'next/link';
 
 export default function ConfiguracoesPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const [novoLocal, setNovoLocal] = useState('');
+  const [novoAmbiente, setNovoAmbiente] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const locaisCollectionRef = useMemoFirebase(() => {
+  const ambientesCollectionRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'locais');
+    return collection(firestore, 'ambientes');
   }, [firestore]);
 
-  const { data: locais, isLoading } = useCollection<Local>(locaisCollectionRef);
+  const { data: ambientes, isLoading } = useCollection<Ambiente>(ambientesCollectionRef);
 
-  const handleAddLocal = async (e: React.FormEvent) => {
+  const handleAddAmbiente = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!novoLocal.trim() || !firestore) return;
+    if (!novoAmbiente.trim() || !firestore) return;
 
     setIsSubmitting(true);
     try {
-      await addDoc(collection(firestore, 'locais'), { nome: novoLocal });
-      toast({ title: 'Sucesso!', description: `Local "${novoLocal}" adicionado.` });
-      setNovoLocal('');
+      await addDoc(collection(firestore, 'ambientes'), { nome: novoAmbiente });
+      toast({ title: 'Sucesso!', description: `Ambiente "${novoAmbiente}" adicionado.` });
+      setNovoAmbiente('');
     } catch (error) {
-      console.error("Erro ao adicionar local:", error);
-      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível adicionar o local.' });
+      console.error("Erro ao adicionar ambiente:", error);
+      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível adicionar o ambiente.' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDeleteLocal = async (localId: string) => {
+  const handleDeleteAmbiente = async (ambienteId: string) => {
     if (!firestore) return;
     try {
-      await deleteDoc(doc(firestore, 'locais', localId));
-      toast({ title: 'Sucesso!', description: 'Local removido.' });
+      await deleteDoc(doc(firestore, 'ambientes', ambienteId));
+      toast({ title: 'Sucesso!', description: 'Ambiente removido.' });
     } catch (error) {
-      console.error("Erro ao remover local:", error);
-      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível remover o local.' });
+      console.error("Erro ao remover ambiente:", error);
+      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível remover o ambiente.' });
     }
   };
 
@@ -63,43 +63,43 @@ export default function ConfiguracoesPage() {
       </Link>
       <Card className="w-full max-w-2xl shadow-lg">
         <CardHeader>
-          <CardTitle>Configurar Locais de Atendimento</CardTitle>
-          <CardDescription>Adicione ou remova os locais onde as chamadas serão realizadas e exibidas.</CardDescription>
+          <CardTitle>Configurar Ambientes</CardTitle>
+          <CardDescription>Adicione ou remova ambientes de chamada. Cada ambiente é independente.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleAddLocal} className="flex gap-2 mb-6">
+          <form onSubmit={handleAddAmbiente} className="flex gap-2 mb-6">
             <Input
-              value={novoLocal}
-              onChange={(e) => setNovoLocal(e.target.value)}
-              placeholder="Nome do novo local (ex: Consultório 1)"
+              value={novoAmbiente}
+              onChange={(e) => setNovoAmbiente(e.target.value)}
+              placeholder="Nome do novo cliente ou ambiente"
               disabled={isSubmitting}
             />
-            <Button type="submit" disabled={!novoLocal.trim() || isSubmitting}>
+            <Button type="submit" disabled={!novoAmbiente.trim() || isSubmitting}>
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               <span className="hidden sm:inline ml-2">Adicionar</span>
             </Button>
           </form>
 
           <div className="space-y-3">
-            <h3 className="text-lg font-medium text-foreground">Locais Cadastrados</h3>
+            <h3 className="text-lg font-medium text-foreground">Ambientes Cadastrados</h3>
             {isLoading ? (
               <div className="flex items-center justify-center p-4">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
-            ) : locais && locais.length > 0 ? (
+            ) : ambientes && ambientes.length > 0 ? (
               <ul className="divide-y divide-border rounded-md border">
-                {locais.map((local) => (
-                  <li key={local.id} className="flex items-center justify-between p-3">
-                    <span className="font-medium">{local.nome}</span>
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteLocal(local.id)}>
+                {ambientes.map((ambiente) => (
+                  <li key={ambiente.id} className="flex items-center justify-between p-3">
+                    <span className="font-medium">{ambiente.nome}</span>
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteAmbiente(ambiente.id!)}>
                       <Trash className="h-4 w-4 text-destructive" />
-                      <span className="sr-only">Remover {local.nome}</span>
+                      <span className="sr-only">Remover {ambiente.nome}</span>
                     </Button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-center text-muted-foreground p-4">Nenhum local cadastrado ainda.</p>
+              <p className="text-center text-muted-foreground p-4">Nenhum ambiente cadastrado ainda.</p>
             )}
           </div>
         </CardContent>

@@ -24,7 +24,7 @@ export default function HistoricoCard({ chamada }: HistoricoCardProps) {
                     <span>Pet: {chamada.pet}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground pl-1">
-                    <span>Local: {chamada.local}</span>
+                    <span>Ambiente: {chamada.ambienteNome}</span>
                 </div>
             </CardContent>
         </Card>

@@ -1,19 +1,20 @@
 /**
- * @file Overview
- * This ruleset is designed for an application managing calls (Chamadas) directed to specific locations (Locais).
+ * @fileoverview Firestore Security Rules for the pet care application.
  *
  * Core Philosophy:
- * The security model prioritizes simplicity and ease of use during prototyping.
- * The design is very permissive, allowing unauthenticated users to read all `locais`, but restricts writes to all entities.
+ * This ruleset provides public read access to all data but restricts write access.
+ * Only authenticated users can create, update, or delete data.
+ * All write operations must target existing documents.
  *
  * Data Structure:
- * The Firestore database consists of two top-level collections: `chamadas` and `locais`.
- * - `/chamadas/{chamadaId}`: Stores individual call records.
- * - `/locais/{localId}`: Stores information about each location.
+ * The database consists of two top-level collections:
+ * - /chamadas/{chamadaId}: Stores individual call records.
+ * - /locais/{localId}: Stores available service locations.
  *
  * Key Security Decisions:
- * - Unauthenticated users can read `locais`, supporting the use case where a user needs to see available locations before creating a call.
- * - No write access is granted in these rules. All write operations are denied to ensure data integrity during prototyping.
+ * - Anonymous authentication is used, so `request.auth` is always present for logged-in users.
+ * - Listing of the 'chamadas' collection is allowed for all users.
+ * - Listing of the 'locais' collection is allowed for all users.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -22,36 +23,40 @@ service cloud.firestore {
     /**
      * @description Controls access to the 'chamadas' collection.
      * @path /chamadas/{chamadaId}
-     * @allow (none) No create is allowed.
-     * @deny (create) Any unauthenticated user attempts to create a call.
-     * @principle No writes are allowed during prototyping.
+     * @allow (get, list): Anyone can read call records.
+     * @allow (create, update, delete): Only authenticated users can manage call records.
+     * @deny create: if request.auth == null;
+     * @deny update: if request.auth == null;
+     * @deny delete: if request.auth == null;
+     * @principle Allows public reads and authenticated writes for managing call records.
      */
     match /chamadas/{chamadaId} {
-      // Read rules
-      allow get: if false;
-      allow list: if false;
-
-      // Write rules
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
      * @description Controls access to the 'locais' collection.
      * @path /locais/{localId}
-     * @allow (get, list) Any unauthenticated user can read.
-     * @deny (create, update, delete) All writes are denied.
-     * @principle Allows public read access for location information.
+     * @allow (get, list): Anyone can read location records.
+     * @allow (create, update, delete): Only authenticated users can manage location records.
+     * @deny create: if request.auth == null;
+     * @deny update: if request.auth == null;
+     * @deny delete: if request.auth == null;
+     * @principle Allows public reads and authenticated writes for managing location records.
      */
     match /locais/{localId} {
-      // Read rules - allow anyone to read the locations
       allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
+    }
 
-      // Write rules - no one can modify locations
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+    // Helper function to determine if a user is signed in.
+    function isSignedIn() {
+      return request.auth != null;
     }
   }
 }

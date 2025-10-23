@@ -17,7 +17,6 @@ import { BellRing, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-// O campo 'local' foi removido pois agora é determinado pela página
 const formSchema = z.object({
     tutor: z.string().min(2, {
         message: "O nome do tutor deve ter pelo menos 2 caracteres."
@@ -29,7 +28,7 @@ const formSchema = z.object({
 });
 
 interface NovaChamadaFormProps {
-    onNovaChamada: (data: Omit<z.infer<typeof formSchema>, 'local'>) => Promise<void>;
+    onNovaChamada: (data: z.infer<typeof formSchema>) => Promise<void>;
 }
 
 export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps) {

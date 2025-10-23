@@ -4,7 +4,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Chamada",
       "type": "object",
-      "description": "Representa uma única chamada no sistema.",
+      "description": "Representa uma única chamada no sistema de um ambiente.",
       "properties": {
         "id": {
           "type": "string",
@@ -18,13 +18,13 @@
           "type": "string",
           "description": "Nome do pet."
         },
-        "local": {
+        "ambienteNome": {
           "type": "string",
-          "description": "Nome do local para onde a chamada é direcionada (ex: Consultório 1)."
+          "description": "Nome do ambiente para onde a chamada é direcionada."
         },
-        "localId": {
+        "ambienteId": {
           "type": "string",
-          "description": "ID do documento do local."
+          "description": "ID do documento do ambiente."
         },
         "prioridade": {
           "type": "string",
@@ -37,21 +37,21 @@
           "description": "Timestamp de quando a chamada foi criada."
         }
       },
-      "required": ["tutor", "pet", "local", "localId", "prioridade", "createdAt"]
+      "required": ["tutor", "pet", "ambienteNome", "ambienteId", "prioridade", "createdAt"]
     },
-    "Local": {
+    "Ambiente": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Local",
+      "title": "Ambiente",
       "type": "object",
-      "description": "Representa um local de atendimento (ex: Consultório, Recepção).",
+      "description": "Representa um ambiente de cliente independente (um tenant).",
       "properties": {
         "id": {
           "type": "string",
-          "description": "ID único do local."
+          "description": "ID único do ambiente."
         },
         "nome": {
           "type": "string",
-          "description": "Nome do local de atendimento."
+          "description": "Nome do ambiente (ex: Clínica ABC, PetShop XYZ)."
         }
       },
       "required": ["nome"]
@@ -61,35 +61,39 @@
     "providers": ["anonymous"]
   },
   "firestore": {
-     "structure": [
+    "structure": [
       {
-        "path": "/chamadas/{chamadaId}",
+        "path": "/ambientes/{ambienteId}",
         "definition": {
-          "entityName": "Chamada",
+          "entityName": "Ambiente",
           "schema": {
-            "$ref": "#/backend/entities/Chamada"
+            "$ref": "#/backend/entities/Ambiente"
           },
-          "description": "Armazena os registros individuais de chamadas.",
+          "description": "Armazena os ambientes de clientes disponíveis.",
           "params": [
             {
-              "name": "chamadaId",
-              "description": "ID único da chamada."
+              "name": "ambienteId",
+              "description": "ID único do ambiente."
             }
           ]
         }
       },
       {
-        "path": "/locais/{localId}",
+        "path": "/ambientes/{ambienteId}/chamadas/{chamadaId}",
         "definition": {
-          "entityName": "Local",
+          "entityName": "Chamada",
           "schema": {
-            "$ref": "#/backend/entities/Local"
+            "$ref": "#/backend/entities/Chamada"
           },
-          "description": "Armazena os locais de atendimento disponíveis.",
+          "description": "Armazena os registros de chamadas para um ambiente específico.",
           "params": [
             {
-              "name": "localId",
-              "description": "ID único do local."
+              "name": "ambienteId",
+              "description": "ID do ambiente pai."
+            },
+            {
+              "name": "chamadaId",
+              "description": "ID único da chamada."
             }
           ]
         }

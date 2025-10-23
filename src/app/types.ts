@@ -4,13 +4,13 @@ export interface Chamada {
   id?: string;
   tutor: string;
   pet: string;
-  local: string; // Nome do local
-  localId: string; // ID do documento do local
+  ambienteNome: string; 
+  ambienteId: string; // ID do documento do ambiente
   prioridade: "N" | "P";
   createdAt: Timestamp | FieldValue;
 }
 
-export interface Local {
+export interface Ambiente {
     id?: string;
     nome: string;
 }

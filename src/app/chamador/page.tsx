@@ -12,63 +12,62 @@ import NovaChamadaForm from "@/components/nova-chamada-form";
 import { serverTimestamp, collection } from "firebase/firestore";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { Loader2 } from "lucide-react";
-import type { Local } from "@/app/types";
+import type { Ambiente } from "@/app/types";
 
 export default function ChamadorPage() {
   const router = useRouter();
   const firestore = useFirestore();
   const searchParams = useSearchParams();
-  const localId = searchParams.get('localId');
+  const ambienteId = searchParams.get('ambienteId');
 
-  const [local, setLocal] = useState<Local | null>(null);
-  const [loadingLocal, setLoadingLocal] = useState(true);
+  const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
+  const [loadingAmbiente, setLoadingAmbiente] = useState(true);
 
-  const localRef = useMemoFirebase(() => {
-    if (!firestore || !localId) return null;
-    return doc(firestore, 'locais', localId);
-  }, [firestore, localId]);
+  const ambienteRef = useMemoFirebase(() => {
+    if (!firestore || !ambienteId) return null;
+    return doc(firestore, 'ambientes', ambienteId);
+  }, [firestore, ambienteId]);
 
-  const { data: localData, isLoading: isDocLoading } = useDoc<Local>(localRef);
+  const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
     if (!isDocLoading) {
-      if (localData) {
-        setLocal(localData);
-      } else if (localId) {
-         // Se não encontrar o local, redireciona ou mostra erro
-         console.warn(`Local com ID ${localId} não encontrado.`);
-         // Poderia redirecionar para a página de seleção de local
+      if (ambienteData) {
+        setAmbiente(ambienteData);
+      } else if (ambienteId) {
+         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+         router.push('/');
       }
-      setLoadingLocal(false);
+      setLoadingAmbiente(false);
     }
-  }, [localData, isDocLoading, localId, router]);
+  }, [ambienteData, isDocLoading, ambienteId, router]);
 
   useEffect(() => {
-    if (!localId) {
-      router.push('/selecionar-local?next=/chamador');
+    if (!ambienteId) {
+      router.push('/');
     }
-  }, [localId, router]);
+  }, [ambienteId, router]);
 
   const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
-    if (!firestore || !local) {
-      throw new Error("Firestore ou Local não está disponível");
+    if (!firestore || !ambiente) {
+      throw new Error("Firestore ou Ambiente não está disponível");
     }
 
-    const chamadasCollection = collection(firestore, 'chamadas');
+    const chamadasCollection = collection(firestore, 'ambientes', ambiente.id!, 'chamadas');
     addDocumentNonBlocking(chamadasCollection, {
       ...novaChamada,
-      local: local.nome, // Usar o nome do local
-      localId: local.id, // Armazenar o ID do local
+      ambienteNome: ambiente.nome, 
+      ambienteId: ambiente.id,
       createdAt: serverTimestamp(),
     });
   };
 
-  if (loadingLocal || !local) {
+  if (loadingAmbiente || !ambiente) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <div className="flex items-center gap-2 text-lg text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          <span>{localId ? `Carregando local...` : 'Redirecionando...'}</span>
+          <span>{ambienteId ? `Carregando terminal...` : 'Redirecionando...'}</span>
         </div>
       </div>
     );
@@ -90,7 +89,7 @@ export default function ChamadorPage() {
            <CardHeader>
              <CardTitle>Nova Chamada</CardTitle>
              <CardDescription>
-               Realizando chamada para o local: <strong className="text-primary">{local?.nome}</strong>
+               Ambiente: <strong className="text-primary">{ambiente?.nome}</strong>
              </CardDescription>
            </CardHeader>
            <CardContent>
