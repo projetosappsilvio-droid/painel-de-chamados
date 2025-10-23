@@ -3,11 +3,11 @@
 
 import NovaChamadaForm from '@/components/nova-chamada-form';
 import { useFirestore } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import type { Chamada } from '@/app/types';
+import { collection, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Home } from 'lucide-react';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function ChamadorPage() {
   const firestore = useFirestore();
@@ -18,7 +18,8 @@ export default function ChamadorPage() {
     }
 
     const chamadasCollection = collection(firestore, 'chamadas');
-    await addDoc(chamadasCollection, {
+    // Use non-blocking write
+    addDocumentNonBlocking(chamadasCollection, {
       ...novaChamada,
       createdAt: serverTimestamp(),
     });

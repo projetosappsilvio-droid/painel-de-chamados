@@ -2,8 +2,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, orderBy, limit, onSnapshot, Timestamp } from "firebase/firestore";
-import { useFirestore } from "@/firebase";
+import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
+import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import type { Chamada } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
@@ -16,39 +16,30 @@ export default function PainelPage() {
   const firestore = useFirestore();
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const chamadasQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "chamadas"), orderBy("createdAt", "desc"), limit(4));
+  }, [firestore]);
+
+  const { data: chamadas, isLoading: loading } = useCollection<Chamada>(chamadasQuery);
 
   useEffect(() => {
-    if (!firestore) return;
+    if (chamadas) {
+      const chamadasComTimestamp = chamadas.map(c => ({
+        ...c,
+        createdAt: c.createdAt as Timestamp, // Cast here for component compatibility
+      }));
 
-    const chamadasRef = collection(firestore, "chamadas");
-    const q = query(chamadasRef, orderBy("createdAt", "desc"), limit(4));
-
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const chamadas = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return { 
-          id: doc.id, 
-          ...data,
-          createdAt: data.createdAt as Timestamp, // Cast here after fetching
-        } as Chamada;
-      });
-      
-      if (chamadas.length > 0) {
-        setChamadaPrincipal(chamadas[0]);
-        setHistoricoChamadas(chamadas.slice(1));
+      if (chamadasComTimestamp.length > 0) {
+        setChamadaPrincipal(chamadasComTimestamp[0]);
+        setHistoricoChamadas(chamadasComTimestamp.slice(1));
       } else {
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
       }
-      setLoading(false);
-    }, (error) => {
-      console.error("Erro ao buscar chamadas: ", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [firestore]);
+    }
+  }, [chamadas]);
   
   if (loading) {
     return (
