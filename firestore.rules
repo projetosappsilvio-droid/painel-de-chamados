@@ -1,49 +1,64 @@
 /**
- * @description This ruleset enforces a public read, owner-write model for ambientes, allowing any user to list environments but restricting modifications to authenticated users. All calls (chamadas) are scoped under ambientes and can only be accessed by authenticated users.
- * @dataStructure
- *   - /ambientes/{ambienteId}: Stores environment data. Publicly readable.
- *   - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores call records for a specific environment. Restricted to authenticated users.
- * @keySecurityDecisions
- *   - Public read access for ambientes is enabled to allow unauthenticated users to view available environments.
- *   - ambientes write operations are restricted to authenticated users only.
- *   - Listing of calls (chamadas) is restricted to authenticated users only.
- * @denormalizationForAuthorization
- *   - None required in this simplified model.
- * @structuralSegregation
- *   - The model uses a top-level collection for public data (ambientes) and subcollections for user-specific data (chamadas).
+ * @file Firestore Security Rules
+ * @core-philosophy This ruleset is in prototyping mode. It prioritizes strong authorization
+ *   while relaxing data validation to allow for rapid schema iteration. Anonymous authentication
+ *   is used, so all rules check for a valid `request.auth` context.
+ * @data-structure
+ *   - /ambientes/{ambienteId}: Stores individual environments (tenants).
+ *   - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores call records for each environment.
+ * @key-security-decisions
+ *   - Anonymous auth requires all requests to have a valid `request.auth` object.
+ *   - No user-level data or roles are defined, so all access is effectively public for authenticated users.
+ *   - Data validation is relaxed to facilitate prototyping.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows anyone to read the list of ambientes, but restricts creation, updates, and deletes to authenticated users.
+     * @description Controls access to the 'ambientes' collection. Allows any authenticated user to create, read, update, and delete environments.
      * @path /ambientes/{ambienteId}
-     * @allow (get, list): Any user (authenticated or unauthenticated) can read the ambiente.
-     * @allow (create, update, delete): Only authenticated users can modify ambientes.
-     * @deny  (create): If the request is not authenticated.
-     * @deny  (update): If the request is not authenticated.
-     * @deny  (delete): If the request is not authenticated.
-     * @principle Allows public read access while enforcing authenticated writes.
+     * @allow (create) An authenticated user creates a new environment.
+     *   Request: { "auth": { "uid": "some_uid" }, "method": "create", "path": "/databases/(default)/documents/ambientes/new_ambiente", "resource": { "data": { "nome": "New Environment" } } }
+     * @deny (create) An unauthenticated user attempts to create a new environment.
+     *   Request: { "auth": null, "method": "create", "path": "/databases/(default)/documents/ambientes/new_ambiente", "resource": { "data": { "nome": "New Environment" } } }
+     * @allow (get) Any authenticated user can retrieve an environment.
+     *   Request: { "auth": { "uid": "some_uid" }, "method": "get", "path": "/databases/(default)/documents/ambientes/existing_ambiente" }
+     * @deny (get) An unauthenticated user attempts to get an environment.
+     *   Request: { "auth": null, "method": "get", "path": "/databases/(default)/documents/ambientes/existing_ambiente" }
+     * @principle Allows any authenticated user full CRUD access to environments.
      */
     match /ambientes/{ambienteId} {
-      allow get, list: if true;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource.data.id == ambienteId;
+      allow update: if isSignedIn() && resource != null;
       allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Restricts access to call records to authenticated users within a specific environment.
+     * @description Controls access to the 'chamadas' subcollection within each environment.
+     *   Allows any authenticated user to create, read, update, and delete calls.
      * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
-     * @allow (get, list, create, update, delete): Only authenticated users can manage call records.
-     * @deny (get, list, create, update, delete): If the request is not authenticated.
-     * @principle Enforces authenticated access to call records within an environment.
+     * @allow (create) An authenticated user creates a new call within an environment.
+     *   Request: { "auth": { "uid": "some_uid" }, "method": "create", "path": "/databases/(default)/documents/ambientes/existing_ambiente/chamadas/new_call", "resource": { "data": { "tutor": "Nome do Tutor", "pet": "Nome do Pet", "ambienteNome": "Nome do Ambiente", "ambienteId": "existing_ambiente", "prioridade": "N", "createdAt": "2024-01-01T00:00:00Z" } } }
+     * @deny (create) An unauthenticated user attempts to create a new call.
+     *   Request: { "auth": null, "method": "create", "path": "/databases/(default)/documents/ambientes/existing_ambiente/chamadas/new_call", "resource": { "data": { "tutor": "Nome do Tutor", "pet": "Nome do Pet", "ambienteNome": "Nome do Ambiente", "ambienteId": "existing_ambiente", "prioridade": "N", "createdAt": "2024-01-01T00:00:00Z" } } }
+     * @allow (get) An authenticated user can retrieve a call within an environment.
+     *   Request: { "auth": { "uid": "some_uid" }, "method": "get", "path": "/databases/(default)/documents/ambientes/existing_ambiente/chamadas/existing_call" }
+     * @deny (get) An unauthenticated user attempts to get a call.
+     *   Request: { "auth": null, "method": "get", "path": "/databases/(default)/documents/ambientes/existing_ambiente/chamadas/existing_call" }
+     * @principle Allows any authenticated user full CRUD access to calls within an environment.
      */
     match /ambientes/{ambienteId}/chamadas/{chamadaId} {
-      allow get, list, create, update, delete: if isSignedIn() && resource != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
+    // Helper function to check if a user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
