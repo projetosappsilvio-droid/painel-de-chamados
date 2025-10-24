@@ -21,7 +21,7 @@ export default function ChamadorPage() {
   const ambienteId = searchParams.get('ambienteId');
 
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
-  const [loadingAmbiente, setLoadingAmbiente] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   const ambienteRef = useMemoFirebase(() => {
     if (!firestore || !ambienteId) return null;
@@ -31,27 +31,27 @@ export default function ChamadorPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    // If no ID in URL, redirect immediately.
+    // Se não houver ID do ambiente na URL, redirecione imediatamente.
     if (!ambienteId) {
       router.push('/');
       return;
     }
   
-    // When loading is finished...
+    // Quando o carregamento do documento terminar...
     if (!isDocLoading) {
       if (ambienteData) {
-        // If data is available, set it.
+        // Se os dados do ambiente foram encontrados, atualize o estado.
         setAmbiente(ambienteData);
       } else {
-        // If no data, the document doesn't exist.
+        // Se os dados não foram encontrados, o documento não existe.
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+        // Redireciona para a página inicial, pois o ambiente é inválido.
         router.push('/');
       }
-      // In both cases (data or no data), loading is complete.
-      setLoadingAmbiente(false);
+      // Marque o carregamento como concluído, independentemente do resultado.
+      setLoading(false);
     }
-    // This effect depends on the loading state and the data itself.
-  }, [ambienteData, isDocLoading, ambienteId, router]);
+  }, [ambienteId, ambienteData, isDocLoading, router]);
   
 
   const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
@@ -68,7 +68,7 @@ export default function ChamadorPage() {
     });
   };
 
-  if (loadingAmbiente) {
+  if (loading) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <div className="flex items-center gap-2 text-lg text-muted-foreground">
@@ -77,6 +77,11 @@ export default function ChamadorPage() {
         </div>
       </div>
     );
+  }
+
+  // Se o carregamento terminou, mas o ambiente não foi encontrado (e o redirecionamento está em andamento)
+  if (!ambiente) {
+    return null; // Renderiza nada enquanto redireciona
   }
 
 
