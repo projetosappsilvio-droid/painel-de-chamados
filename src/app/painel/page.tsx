@@ -42,28 +42,23 @@ export default function PainelPage() {
       return;
     }
 
-    const ambienteRef = doc(firestore, 'ambientes', ambienteId);
-    const unsubscribeAmbiente = onSnapshot(
-      ambienteRef,
-      (docSnap) => {
+    const unsub = onSnapshot(doc(firestore, "ambientes", ambienteId), (docSnap) => {
         if (docSnap.exists()) {
-          setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
+            setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
         } else {
-          console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
-          setAmbiente(null);
-          setLoading(false);
-          router.push('/');
+            console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+            setAmbiente(null);
+            setLoading(false);
+            router.push('/');
         }
-      },
-      (error) => {
+    }, (error) => {
         console.error("Erro ao buscar ambiente:", error);
         setAmbiente(null);
         setLoading(false);
         router.push('/');
-      }
-    );
+    });
 
-    return () => unsubscribeAmbiente();
+    return () => unsub();
   }, [ambienteId, isUserLoading, firestore, router]);
 
   useEffect(() => {
@@ -94,11 +89,15 @@ export default function PainelPage() {
     alertAudioRef.current?.play().then(() => {
       alertAudioRef.current?.pause();
       alertAudioRef.current!.currentTime = 0;
-    }).catch(() => {});
+    }).catch((e) => {
+      console.error("Error priming audio:", e)
+    });
     ttsAudioRef.current?.play().then(() => {
         ttsAudioRef.current?.pause();
         ttsAudioRef.current!.currentTime = 0;
-    }).catch(() => {});
+    }).catch((e) => {
+       console.error("Error priming audio:", e)
+    });
   };
 
   useEffect(() => {
@@ -106,7 +105,7 @@ export default function PainelPage() {
         const novaChamadaPrincipal = chamadas[0];
 
         // Verifica se é uma chamada nova e diferente da que já tocou
-        if (novaChamadaPrincipal.id !== chamadaPrincipal?.id && novaChamadaPrincipal.id !== lastPlayedId.current) {
+        if (novaChamadaPrincipal.id !== lastPlayedId.current) {
             setChamadaPrincipal(novaChamadaPrincipal);
             setHistoricoChamadas(chamadas.slice(1));
 
@@ -119,7 +118,7 @@ export default function PainelPage() {
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
     }
-  }, [chamadas, isAudioEnabled, chamadaPrincipal?.id]);
+  }, [chamadas, isAudioEnabled]);
 
 
  useEffect(() => {
@@ -127,7 +126,7 @@ export default function PainelPage() {
     if (!alertAudio || !isAudioEnabled) return;
 
     const playNarrationAfterAlert = async () => {
-        if (chamadaPrincipal && isNarrationEnabled && ttsAudioRef.current) {
+        if (chamadaPrincipal && isNarrationEnabled && ttsAudioRef.current && chamadaPrincipal.id === lastPlayedId.current) {
             try {
                 const textToNarrate = `Atenção: Tutor ${chamadaPrincipal.tutor}, com o pet ${chamadaPrincipal.pet}, por favor, dirija-se ao ${chamadaPrincipal.local}.`;
                 const { media } = await narrateCall(textToNarrate);
@@ -236,7 +235,7 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={alertAudioRef} src="https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseInAppMessaging/Tests/Integration/Resources/alert.mp3?raw=true" preload="auto"></audio>
+      <audio ref={alertAudioRef} src="https://actions.google.com/sounds/v1/alarms/notification_bell.ogg" preload="auto"></audio>
       <audio ref={ttsAudioRef} preload="none" />
     </main>
   );
