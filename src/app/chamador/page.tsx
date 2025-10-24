@@ -31,22 +31,25 @@ export default function ChamadorPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
+    // Redirect if ambienteId is missing from URL
+    if (!ambienteId) {
+      router.push('/');
+      return;
+    }
+
+    // Handle loading state and data fetching
     if (!isDocLoading) {
       if (ambienteData) {
         setAmbiente(ambienteData);
-      } else if (ambienteId) {
-         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
-         router.push('/');
+      } else {
+        // If loading is finished and still no data, the ambiente doesn't exist.
+        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+        router.push('/');
       }
       setLoadingAmbiente(false);
     }
   }, [ambienteData, isDocLoading, ambienteId, router]);
-
-  useEffect(() => {
-    if (!ambienteId) {
-      router.push('/');
-    }
-  }, [ambienteId, router]);
+  
 
   const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
     if (!firestore || !ambiente) {
@@ -62,7 +65,7 @@ export default function ChamadorPage() {
     });
   };
 
-  if (loadingAmbiente || !ambiente) {
+  if (loadingAmbiente) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <div className="flex items-center gap-2 text-lg text-muted-foreground">
