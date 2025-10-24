@@ -1,8 +1,9 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
 import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
-import { useFirestore, useCollection, useMemoFirebase, useDoc } from "@/firebase";
+import { useFirestore, useCollection, useMemoFirebase, useDoc, useUser } from "@/firebase";
 import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
@@ -19,6 +20,7 @@ export default function PainelPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const ambienteId = searchParams.get('ambienteId');
+  const { user, isUserLoading } = useUser();
 
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
@@ -32,20 +34,20 @@ export default function PainelPage() {
   const lastPlayedId = useRef<string | null>(null);
 
    const ambienteRef = useMemoFirebase(() => {
-    if (!firestore || !ambienteId) return null;
+    if (!firestore || !ambienteId || isUserLoading) return null;
     return doc(firestore, 'ambientes', ambienteId);
-  }, [firestore, ambienteId]);
+  }, [firestore, ambienteId, isUserLoading]);
 
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    if (!isDocLoading) {
+    if (!isDocLoading && !isUserLoading) {
       if (ambienteData) {
         setAmbiente(ambienteData);
       }
       setLoadingAmbiente(false);
     }
-  }, [ambienteData, isDocLoading]);
+  }, [ambienteData, isDocLoading, isUserLoading]);
   
   useEffect(() => {
     if (!ambienteId) {
@@ -55,13 +57,13 @@ export default function PainelPage() {
 
 
   const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore || !ambienteId) return null;
+    if (!firestore || !ambienteId || isUserLoading) return null;
     return query(
       collection(firestore, "ambientes", ambienteId, "chamadas"),
       orderBy("createdAt", "desc"),
       limit(4)
     );
-  }, [firestore, ambienteId]);
+  }, [firestore, ambienteId, isUserLoading]);
 
   const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
 

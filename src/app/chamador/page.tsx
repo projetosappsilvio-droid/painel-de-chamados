@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { Home } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { useFirestore, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import { doc } from "firebase/firestore";
 import NovaChamadaForm from "@/components/nova-chamada-form";
 import { serverTimestamp, collection } from "firebase/firestore";
@@ -19,47 +20,51 @@ export default function ChamadorPage() {
   const firestore = useFirestore();
   const searchParams = useSearchParams();
   const ambienteId = searchParams.get('ambienteId');
+  const { user, isUserLoading } = useUser();
 
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [loading, setLoading] = useState(true);
 
   const ambienteRef = useMemoFirebase(() => {
-    if (!firestore || !ambienteId) return null;
+    // Aguarda o firestore e o ID do ambiente, e também que o usuário seja carregado
+    if (!firestore || !ambienteId || isUserLoading) return null;
     return doc(firestore, 'ambientes', ambienteId);
-  }, [firestore, ambienteId]);
+  }, [firestore, ambienteId, isUserLoading]);
 
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    // Se não houver ID do ambiente na URL, o carregamento termina e redireciona.
+    const isDataLoading = isUserLoading || isDocLoading;
+
+    // Se não houver ID do ambiente na URL, redireciona imediatamente.
     if (!ambienteId) {
       setLoading(false);
       router.push('/');
       return;
     }
   
-    // Só toma uma decisão quando o carregamento do documento terminar.
-    if (!isDocLoading) {
+    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
+    if (!isDataLoading) {
       if (ambienteData) {
         // Se os dados foram encontrados, atualiza o estado.
         setAmbiente(ambienteData);
       } else {
-        // Se os dados não foram encontrados, o documento não existe.
+        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe ou não há permissão.
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
         router.push('/');
       }
-      // Marca o carregamento como concluído em ambos os casos (sucesso ou falha).
+      // Marca o carregamento geral como concluído.
       setLoading(false);
     }
-  }, [ambienteId, ambienteData, isDocLoading, router]);
+  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
   
 
   const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
-    if (!firestore || !ambiente) {
+    if (!firestore || !ambiente || !ambiente.id) {
       throw new Error("Firestore ou Ambiente não está disponível");
     }
 
-    const chamadasCollection = collection(firestore, 'ambientes', ambiente.id!, 'chamadas');
+    const chamadasCollection = collection(firestore, 'ambientes', ambiente.id, 'chamadas');
     addDocumentNonBlocking(chamadasCollection, {
       ...novaChamada,
       ambienteNome: ambiente.nome, 
