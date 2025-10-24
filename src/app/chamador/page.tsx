@@ -3,16 +3,14 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Home } from "lucide-react";
+import { Home, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useFirestore, useDoc, useMemoFirebase, useUser } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { useFirestore, useUser } from "@/firebase";
+import { doc, onSnapshot, serverTimestamp, collection } from "firebase/firestore";
 import NovaChamadaForm from "@/components/nova-chamada-form";
-import { serverTimestamp, collection } from "firebase/firestore";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import { Loader2 } from "lucide-react";
 import type { Ambiente } from "@/app/types";
 
 export default function ChamadorPage() {
@@ -25,35 +23,48 @@ export default function ChamadorPage() {
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const ambienteRef = useMemoFirebase(() => {
-    // Aguarda o firestore, o ID do ambiente e a conclusão do carregamento do usuário
-    if (!firestore || !ambienteId || isUserLoading) return null;
-    return doc(firestore, 'ambientes', ambienteId);
-  }, [firestore, ambienteId, isUserLoading]);
-
-  const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
-
   useEffect(() => {
-    // Se não houver ID do ambiente na URL, redireciona imediatamente.
+    // 1. Se não houver ID do ambiente, redireciona.
     if (!ambienteId) {
       router.push('/');
       return;
     }
-  
-    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
-    if (!isUserLoading && !isDocLoading) {
-      if (ambienteData) {
-        // Se os dados foram encontrados, atualiza o estado e finaliza o loading.
-        setAmbiente(ambienteData);
-        setLoading(false);
-      } else {
-        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe.
-        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
-        router.push('/');
-      }
+
+    // 2. Se o usuário ainda estiver carregando, não faz nada ainda.
+    if (isUserLoading) {
+      return;
     }
-  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
-  
+
+    // 3. Usuário carregado e temos um ID. Vamos buscar os dados.
+    const ambienteRef = doc(firestore, 'ambientes', ambienteId);
+
+    const unsubscribe = onSnapshot(
+      ambienteRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          // Documento encontrado, atualiza o estado.
+          setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
+        } else {
+          // Documento não existe. Isso causará o redirecionamento.
+          console.warn(`Ambiente com ID ${ambienteId} não encontrado no Firestore.`);
+          setAmbiente(null);
+          router.push('/');
+        }
+        setLoading(false); // Finaliza o carregamento após a primeira resposta.
+      },
+      (error) => {
+        // Erro de permissão ou outro erro de back-end.
+        console.error("Erro ao buscar ambiente:", error);
+        setAmbiente(null);
+        setLoading(false);
+        router.push('/'); // Redireciona em caso de erro.
+      }
+    );
+
+    // Cleanup: para o listener quando o componente desmontar.
+    return () => unsubscribe();
+
+  }, [ambienteId, isUserLoading, firestore, router]);
 
   const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
     if (!firestore || !ambiente || !ambiente.id) {
@@ -80,11 +91,11 @@ export default function ChamadorPage() {
     );
   }
 
-  // Se o carregamento terminou, mas o ambiente não foi encontrado (e o redirecionamento está em andamento)
   if (!ambiente) {
-    return null; // Renderiza nada enquanto redireciona
+    // Se o carregamento terminou, mas o ambiente não foi encontrado, o redirecionamento já foi acionado.
+    // Renderiza nulo para evitar piscar a tela.
+    return null;
   }
-
 
   return (
     <main className="relative flex min-h-screen w-full items-center justify-center bg-gray-100 dark:bg-gray-900 p-4">
@@ -101,7 +112,7 @@ export default function ChamadorPage() {
            <CardHeader>
              <CardTitle>Nova Chamada</CardTitle>
              <CardDescription>
-               Ambiente: <strong className="text-primary">{ambiente?.nome}</strong>
+               Ambiente: <strong className="text-primary">{ambiente.nome}</strong>
              </CardDescription>
            </CardHeader>
            <CardContent>

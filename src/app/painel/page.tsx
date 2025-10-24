@@ -2,8 +2,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
-import { useFirestore, useCollection, useMemoFirebase, useDoc, useUser } from "@/firebase";
+import { collection, query, orderBy, limit, Timestamp, doc, onSnapshot } from "firebase/firestore";
+import { useFirestore, useCollection, useMemoFirebase, useUser } from "@/firebase";
 import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
@@ -13,7 +13,6 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { doc } from 'firebase/firestore';
 
 export default function PainelPage() {
   const firestore = useFirestore();
@@ -27,61 +26,66 @@ export default function PainelPage() {
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Estado de loading unificado
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
 
-   const ambienteRef = useMemoFirebase(() => {
-    // Aguarda o firestore, o ID do ambiente e a conclusão do carregamento do usuário
-    if (!firestore || !ambienteId || isUserLoading) return null;
-    return doc(firestore, 'ambientes', ambienteId);
-  }, [firestore, ambienteId, isUserLoading]);
-
-  const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
-
-  const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore || !ambienteId || isUserLoading) return null;
-    return query(
-      collection(firestore, "ambientes", ambienteId, "chamadas"),
-      orderBy("createdAt", "desc"),
-      limit(4)
-    );
-  }, [firestore, ambienteId, isUserLoading]);
-
-  const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
-
-
+  // Efeito para carregar o ambiente
   useEffect(() => {
-    // Se não houver ID do ambiente na URL, redireciona imediatamente.
     if (!ambienteId) {
       router.push('/');
       return;
     }
-  
-    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
-    if (!isUserLoading && !isDocLoading) {
-      if (ambienteData) {
-        // Se os dados foram encontrados, atualiza o estado. O loading geral continua até as chamadas carregarem.
-        setAmbiente(ambienteData);
-      } else {
-        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe.
-        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+    if (isUserLoading) {
+      return; // Aguarda o usuário carregar
+    }
+
+    const ambienteRef = doc(firestore, 'ambientes', ambienteId);
+    const unsubscribe = onSnapshot(
+      ambienteRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
+          // O loading geral continua até as chamadas carregarem
+        } else {
+          console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+          setAmbiente(null);
+          setLoading(false);
+          router.push('/');
+        }
+      },
+      (error) => {
+        console.error("Erro ao buscar ambiente:", error);
+        setAmbiente(null);
+        setLoading(false);
         router.push('/');
       }
-    }
-  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
+    );
+    return () => unsubscribe();
+  }, [ambienteId, isUserLoading, firestore, router]);
 
-  // Efeito para parar o spinner de carregamento geral
+  // Hook para buscar as chamadas, só executa se o ambiente já foi carregado
+  const chamadasQuery = useMemoFirebase(() => {
+    if (!firestore || !ambiente) return null; // AGUARDA o ambiente ser carregado
+    return query(
+      collection(firestore, "ambientes", ambiente.id!, "chamadas"),
+      orderBy("createdAt", "desc"),
+      limit(4)
+    );
+  }, [firestore, ambiente]); // Depende do 'ambiente'
+
+  const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
+
+  // Efeito para finalizar o loading geral
   useEffect(() => {
-    // O loading geral depende de o ambiente ter sido encontrado E das chamadas iniciais terem carregado.
-     if (ambiente && !loadingChamadas) {
-        setLoading(false);
-     }
-     // Se o ambiente não foi encontrado (após o carregamento do doc), o redirect já foi acionado
-     // então o spinner some naturalmente.
+    // O loading só termina quando o ambiente está definido e as chamadas não estão mais carregando
+    if (ambiente && !loadingChamadas) {
+      setLoading(false);
+    }
   }, [ambiente, loadingChamadas]);
+
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
@@ -162,11 +166,9 @@ export default function PainelPage() {
     );
   }
   
-  // Se o carregamento terminou, mas o ambiente não foi encontrado (e o redirecionamento está em andamento)
   if (!ambiente) {
     return null; // Renderiza nada enquanto redireciona
   }
-
 
   return (
     <main className="relative flex min-h-screen w-full bg-background font-body">
