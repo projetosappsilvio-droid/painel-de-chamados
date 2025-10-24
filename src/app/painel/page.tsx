@@ -29,7 +29,6 @@ export default function PainelPage() {
   const [loading, setLoading] = useState(true);
   const [chamadas, setChamadas] = useState<Chamada[]>([]);
 
-  const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
 
@@ -86,18 +85,26 @@ export default function PainelPage() {
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
     // Tenta tocar e pausar o audio para contornar restrições do navegador
-    alertAudioRef.current?.play().then(() => {
-      alertAudioRef.current?.pause();
-      alertAudioRef.current!.currentTime = 0;
-    }).catch((e) => {
-      console.error("Error priming audio:", e)
-    });
     ttsAudioRef.current?.play().then(() => {
         ttsAudioRef.current?.pause();
         ttsAudioRef.current!.currentTime = 0;
     }).catch((e) => {
        console.error("Error priming audio:", e)
     });
+  };
+
+  const playNarration = async (chamada: Chamada) => {
+    if (!isNarrationEnabled || !ttsAudioRef.current) return;
+    try {
+        const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
+        const { media } = await narrateCall(textToNarrate);
+        if (media) {
+            ttsAudioRef.current.src = media;
+            await ttsAudioRef.current.play();
+        }
+    } catch (error) {
+        console.error("Erro ao gerar ou tocar a narração:", error);
+    }
   };
 
   useEffect(() => {
@@ -108,44 +115,17 @@ export default function PainelPage() {
         if (novaChamadaPrincipal.id !== lastPlayedId.current) {
             setChamadaPrincipal(novaChamadaPrincipal);
             setHistoricoChamadas(chamadas.slice(1));
+            lastPlayedId.current = novaChamadaPrincipal.id;
 
             if (isAudioEnabled) {
-                lastPlayedId.current = novaChamadaPrincipal.id;
-                alertAudioRef.current?.play().catch(e => console.error("Error playing alert sound:", e));
+                playNarration(novaChamadaPrincipal);
             }
         }
     } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
     }
-  }, [chamadas, isAudioEnabled]);
-
-
- useEffect(() => {
-    const alertAudio = alertAudioRef.current;
-    if (!alertAudio || !isAudioEnabled) return;
-
-    const playNarrationAfterAlert = async () => {
-        if (chamadaPrincipal && isNarrationEnabled && ttsAudioRef.current && chamadaPrincipal.id === lastPlayedId.current) {
-            try {
-                const textToNarrate = `Atenção: Tutor ${chamadaPrincipal.tutor}, com o pet ${chamadaPrincipal.pet}, por favor, dirija-se ao ${chamadaPrincipal.local}.`;
-                const { media } = await narrateCall(textToNarrate);
-                if (media) {
-                    ttsAudioRef.current.src = media;
-                    await ttsAudioRef.current.play();
-                }
-            } catch (error) {
-                console.error("Erro ao gerar ou tocar a narração:", error);
-            }
-        }
-    };
-
-    alertAudio.addEventListener('ended', playNarrationAfterAlert);
-
-    return () => {
-        alertAudio.removeEventListener('ended', playNarrationAfterAlert);
-    };
-}, [isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
+  }, [chamadas, isAudioEnabled, isNarrationEnabled]);
   
   if (loading || isUserLoading) {
     return (
@@ -235,7 +215,6 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={alertAudioRef} src="https://actions.google.com/sounds/v1/alarms/notification_bell.ogg" preload="auto"></audio>
       <audio ref={ttsAudioRef} preload="none" />
     </main>
   );
