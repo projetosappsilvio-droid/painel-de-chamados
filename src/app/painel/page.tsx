@@ -34,6 +34,7 @@ export default function PainelPage() {
   const lastPlayedId = useRef<string | null>(null);
 
    const ambienteRef = useMemoFirebase(() => {
+    // Aguarda o firestore, o ID do ambiente e a conclusão do carregamento do usuário
     if (!firestore || !ambienteId || isUserLoading) return null;
     return doc(firestore, 'ambientes', ambienteId);
   }, [firestore, ambienteId, isUserLoading]);
@@ -41,11 +42,13 @@ export default function PainelPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
+    // Se não houver ID do ambiente na URL, redireciona imediatamente.
     if (!ambienteId) {
       router.push('/');
       return;
     }
     
+    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
     if (!isUserLoading && !isDocLoading) {
        if (ambienteData) {
         setAmbiente(ambienteData);
@@ -69,11 +72,11 @@ export default function PainelPage() {
 
   // Efeito para parar o spinner de carregamento
   useEffect(() => {
-    // O loading geral depende do ambiente E das chamadas iniciais.
-     if (!loadingChamadas && !isDocLoading && !isUserLoading) {
+    // O loading geral depende de o ambiente ter sido encontrado E das chamadas iniciais terem carregado.
+     if (ambiente && !loadingChamadas) {
         setLoading(false);
      }
-  }, [loadingChamadas, isDocLoading, isUserLoading]);
+  }, [ambiente, loadingChamadas]);
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
@@ -106,9 +109,9 @@ export default function PainelPage() {
                     lastPlayedId.current = novaChamadaPrincipal.id;
 
                     const playNarration = async () => {
-                        if (isNarrationEnabled && ttsAudioRef.current) {
+                        if (isNarrationEnabled && ttsAudioRef.current && ambiente?.nome) {
                             try {
-                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.ambienteNome}.`;
+                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${ambiente.nome}.`;
                                 const response = await narrateCall(textToNarrate);
                                 if (response.media) {
                                     ttsAudioRef.current.src = response.media;

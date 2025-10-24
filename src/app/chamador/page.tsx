@@ -26,7 +26,7 @@ export default function ChamadorPage() {
   const [loading, setLoading] = useState(true);
 
   const ambienteRef = useMemoFirebase(() => {
-    // Aguarda o firestore, o ID do ambiente e o usuário
+    // Aguarda o firestore, o ID do ambiente e a conclusão do carregamento do usuário
     if (!firestore || !ambienteId || isUserLoading) return null;
     return doc(firestore, 'ambientes', ambienteId);
   }, [firestore, ambienteId, isUserLoading]);
