@@ -14,6 +14,10 @@ import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
 import { useRouter, useSearchParams } from 'next/navigation';
 
+// Um pequeno arquivo de áudio WAV silencioso em base64
+const SILENT_AUDIO = "data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+
 export default function PainelPage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -82,19 +86,23 @@ export default function PainelPage() {
   }, [ambiente, firestore, loading]);
 
 
-  const handleEnableAudio = () => {
+  const handleEnableAudio = async () => {
     setIsAudioEnabled(true);
-    // Tenta tocar e pausar o audio para contornar restrições do navegador
-    ttsAudioRef.current?.play().then(() => {
-        ttsAudioRef.current?.pause();
-        ttsAudioRef.current!.currentTime = 0;
-    }).catch((e) => {
-       console.error("Error priming audio:", e)
-    });
+    if (ttsAudioRef.current) {
+        // Carrega um áudio silencioso antes de tentar tocar
+        ttsAudioRef.current.src = SILENT_AUDIO;
+        try {
+            // Tenta tocar o áudio silencioso para "acordar" o contexto de áudio
+            await ttsAudioRef.current.play();
+        } catch (error) {
+            console.error("Error priming audio:", error);
+        }
+    }
   };
 
   const playNarration = async (chamada: Chamada) => {
     if (!isNarrationEnabled || !isAudioEnabled || !ttsAudioRef.current) return;
+    
     try {
         const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
         const { media } = await narrateCall(textToNarrate);
@@ -108,6 +116,9 @@ export default function PainelPage() {
   };
 
   useEffect(() => {
+    // Não executa a lógica se o áudio não estiver habilitado
+    if (!isAudioEnabled) return;
+
     if (chamadas && chamadas.length > 0) {
         const novaChamadaPrincipal = chamadas[0];
 
@@ -218,3 +229,5 @@ export default function PainelPage() {
     </main>
   );
 }
+
+    
