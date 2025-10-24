@@ -9,7 +9,7 @@ interface FirebaseClientProviderProps {
   children: ReactNode;
 }
 
-// A new component to handle the anonymous sign-in logic
+// Um novo componente para lidar com a lógica de login anônimo
 function AuthHandler({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const [isSigningIn, setIsSigningIn] = useState(true);
@@ -19,33 +19,33 @@ function AuthHandler({ children }: { children: ReactNode }) {
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // User is signed in, we can stop the loading state.
+        // O usuário está logado, podemos parar o estado de carregamento.
         setIsSigningIn(false);
       } else {
-        // User is signed out, let's sign them in anonymously.
+        // O usuário não está logado, vamos logá-lo anonimamente.
         signInAnonymously(auth).catch((error) => {
-          console.error("Anonymous sign-in failed:", error);
-          // Still need to stop loading even if sign-in fails
+          console.error("Falha no login anônimo:", error);
+          // Ainda é necessário parar o carregamento, mesmo se o login falhar
           setIsSigningIn(false);
         });
       }
     });
 
-    // Cleanup subscription on unmount
+    // Limpa a inscrição ao desmontar o componente
     return () => unsubscribe();
   }, [auth]);
 
-  // While checking auth state and signing in, we can show a loader
-  // or just render nothing. For this app, children are fine.
+  // Enquanto verifica o estado de autenticação e faz login, podemos mostrar um loader
+  // ou simplesmente não renderizar nada. Para este app, os filhos estão ok.
   return <>{children}</>;
 }
 
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
   const firebaseServices = useMemo(() => {
-    // Initialize Firebase on the client side, once per component mount.
+    // Inicializa o Firebase no lado do cliente, uma vez por montagem do componente.
     return initializeFirebase();
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []); // O array de dependências vazio garante que isso rode apenas uma vez
 
   return (
     <FirebaseProvider
