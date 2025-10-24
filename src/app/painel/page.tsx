@@ -32,7 +32,6 @@ export default function PainelPage() {
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
-  const narrationPromiseRef = useRef<Promise<{ media: string; }> | null>(null);
 
   useEffect(() => {
     if (!ambienteId) {
@@ -80,6 +79,9 @@ export default function PainelPage() {
       const chamadasData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chamada));
       setChamadas(chamadasData);
       if (loading) setLoading(false);
+    }, (error) => {
+      console.error("Erro ao buscar chamadas:", error);
+      setLoading(false);
     });
 
     return () => unsubscribeChamadas();
@@ -88,61 +90,53 @@ export default function PainelPage() {
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
-    if (alertAudioRef.current) {
-      const promise = alertAudioRef.current.play();
-      if (promise !== undefined) {
-        promise.then(() => {
-          alertAudioRef.current?.pause();
-          alertAudioRef.current!.currentTime = 0;
-        }).catch(() => {});
-      }
-    }
+    // Tenta tocar e pausar o audio para contornar restrições do navegador
+    alertAudioRef.current?.play().then(() => {
+      alertAudioRef.current?.pause();
+      alertAudioRef.current!.currentTime = 0;
+    }).catch(() => {});
+    ttsAudioRef.current?.play().then(() => {
+        ttsAudioRef.current?.pause();
+        ttsAudioRef.current!.currentTime = 0;
+    }).catch(() => {});
   };
 
   useEffect(() => {
     if (chamadas && chamadas.length > 0) {
         const novaChamadaPrincipal = chamadas[0];
 
+        // Verifica se é uma chamada nova e diferente da que já tocou
         if (novaChamadaPrincipal.id !== chamadaPrincipal?.id && novaChamadaPrincipal.id !== lastPlayedId.current) {
-            
-            if (isNarrationEnabled) {
-                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
-                narrationPromiseRef.current = narrateCall(textToNarrate);
-            }
-
-            if (isAudioEnabled) {
-                 lastPlayedId.current = novaChamadaPrincipal.id;
-                if (alertAudioRef.current) {
-                    alertAudioRef.current.play().catch(e => console.error("Error playing alert sound:", e));
-                }
-            }
-            
             setChamadaPrincipal(novaChamadaPrincipal);
             setHistoricoChamadas(chamadas.slice(1));
+
+            if (isAudioEnabled) {
+                lastPlayedId.current = novaChamadaPrincipal.id;
+                alertAudioRef.current?.play().catch(e => console.error("Error playing alert sound:", e));
+            }
         }
-    } else if (chamadas) { // chamadas is not undefined but empty
+    } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
     }
-}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
+  }, [chamadas, isAudioEnabled, chamadaPrincipal?.id]);
 
 
  useEffect(() => {
     const alertAudio = alertAudioRef.current;
-    if (!alertAudio || !isAudioEnabled || !isNarrationEnabled) return;
+    if (!alertAudio || !isAudioEnabled) return;
 
     const playNarrationAfterAlert = async () => {
-        if (narrationPromiseRef.current && ttsAudioRef.current) {
+        if (chamadaPrincipal && isNarrationEnabled && ttsAudioRef.current) {
             try {
-                const { media } = await narrationPromiseRef.current;
+                const textToNarrate = `Atenção: Tutor ${chamadaPrincipal.tutor}, com o pet ${chamadaPrincipal.pet}, por favor, dirija-se ao ${chamadaPrincipal.local}.`;
+                const { media } = await narrateCall(textToNarrate);
                 if (media) {
                     ttsAudioRef.current.src = media;
                     await ttsAudioRef.current.play();
                 }
             } catch (error) {
-                console.error("Error awaiting or playing narration:", error);
-            } finally {
-                narrationPromiseRef.current = null; 
+                console.error("Erro ao gerar ou tocar a narração:", error);
             }
         }
     };
@@ -152,9 +146,9 @@ export default function PainelPage() {
     return () => {
         alertAudio.removeEventListener('ended', playNarrationAfterAlert);
     };
-}, [isAudioEnabled, isNarrationEnabled]);
+}, [isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
   
-  if (loading) {
+  if (loading || isUserLoading) {
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
             <div className="flex items-center gap-2 text-lg text-muted-foreground">
@@ -166,7 +160,7 @@ export default function PainelPage() {
   }
   
   if (!ambiente && !loading) {
-     router.push('/');
+    // A lógica de redirecionamento já existe no useEffect, aqui apenas evitamos renderizar
     return null; 
   }
 
@@ -242,10 +236,8 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={alertAudioRef} src="https://firebasestorage.googleapis.com/v0/b/gen-code-buddy-sandbox.appspot.com/o/public%2Falert.mp3?alt=media&token=2c4b8b6f-6f3b-4c91-923c-78c9a850b1d8" preload="auto"></audio>
+      <audio ref={alertAudioRef} src="https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseInAppMessaging/Tests/Integration/Resources/alert.mp3?raw=true" preload="auto"></audio>
       <audio ref={ttsAudioRef} preload="none" />
     </main>
   );
 }
-
-    
