@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { collection, query, orderBy, limit, Timestamp, doc, onSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, limit, doc, onSnapshot } from "firebase/firestore";
 import { useFirestore, useUser } from "@/firebase";
 import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
@@ -94,7 +94,7 @@ export default function PainelPage() {
   };
 
   const playNarration = async (chamada: Chamada) => {
-    if (!isNarrationEnabled || !ttsAudioRef.current) return;
+    if (!isNarrationEnabled || !isAudioEnabled || !ttsAudioRef.current) return;
     try {
         const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
         const { media } = await narrateCall(textToNarrate);
@@ -117,9 +117,8 @@ export default function PainelPage() {
             setHistoricoChamadas(chamadas.slice(1));
             lastPlayedId.current = novaChamadaPrincipal.id;
 
-            if (isAudioEnabled) {
-                playNarration(novaChamadaPrincipal);
-            }
+            // Aciona a narração diretamente
+            playNarration(novaChamadaPrincipal);
         }
     } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
         setChamadaPrincipal(null);
