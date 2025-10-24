@@ -19,6 +19,7 @@ export default function ConfiguracoesPage() {
   const [novoAmbiente, setNovoAmbiente] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // CORREÇÃO: Garante que a referência é para a coleção 'ambientes'
   const ambientesCollectionRef = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'ambientes');
@@ -31,7 +32,7 @@ export default function ConfiguracoesPage() {
     if (!novoAmbiente.trim() || !firestore || !ambientesCollectionRef) return;
 
     setIsSubmitting(true);
-    // Use non-blocking update to get contextual errors
+    // Usa a referência correta da coleção para adicionar o novo documento
     addDocumentNonBlocking(ambientesCollectionRef, { nome: novoAmbiente });
     
     // Optimistic UI update
@@ -41,10 +42,10 @@ export default function ConfiguracoesPage() {
   };
 
   const handleDeleteAmbiente = async (ambienteId: string) => {
-    if (!firestore) return;
+    if (!firestore || !ambientesCollectionRef) return;
     
-    // Use non-blocking update to get contextual errors
-    const docRef = doc(firestore, 'ambientes', ambienteId);
+    // A exclusão já estava usando a referência correta, mas garantimos consistência.
+    const docRef = doc(ambientesCollectionRef, ambienteId);
     deleteDocumentNonBlocking(docRef);
 
     // Optimistic UI update
