@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, deleteDoc, doc } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { Loader2, Plus, Trash, Home } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Ambiente } from '@/app/types';
 import Link from 'next/link';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function ConfiguracoesPage() {
   const firestore = useFirestore();
@@ -27,30 +28,27 @@ export default function ConfiguracoesPage() {
 
   const handleAddAmbiente = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!novoAmbiente.trim() || !firestore) return;
+    if (!novoAmbiente.trim() || !firestore || !ambientesCollectionRef) return;
 
     setIsSubmitting(true);
-    try {
-      await addDoc(collection(firestore, 'ambientes'), { nome: novoAmbiente });
-      toast({ title: 'Sucesso!', description: `Ambiente "${novoAmbiente}" adicionado.` });
-      setNovoAmbiente('');
-    } catch (error) {
-      console.error("Erro ao adicionar ambiente:", error);
-      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível adicionar o ambiente.' });
-    } finally {
-      setIsSubmitting(false);
-    }
+    // Use non-blocking update to get contextual errors
+    addDocumentNonBlocking(ambientesCollectionRef, { nome: novoAmbiente });
+    
+    // Optimistic UI update
+    toast({ title: 'Sucesso!', description: `Ambiente "${novoAmbiente}" adicionado.` });
+    setNovoAmbiente('');
+    setIsSubmitting(false);
   };
 
   const handleDeleteAmbiente = async (ambienteId: string) => {
     if (!firestore) return;
-    try {
-      await deleteDoc(doc(firestore, 'ambientes', ambienteId));
-      toast({ title: 'Sucesso!', description: 'Ambiente removido.' });
-    } catch (error) {
-      console.error("Erro ao remover ambiente:", error);
-      toast({ variant: 'destructive', title: 'Erro', description: 'Não foi possível remover o ambiente.' });
-    }
+    
+    // Use non-blocking update to get contextual errors
+    const docRef = doc(firestore, 'ambientes', ambienteId);
+    deleteDocumentNonBlocking(docRef);
+
+    // Optimistic UI update
+    toast({ title: 'Sucesso!', description: 'Ambiente removido.' });
   };
 
   return (
