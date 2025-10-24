@@ -240,7 +240,7 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={alertAudioRef} src="https://cdn.pixabay.com/audio/2021/08/04/audio_a4b2a8a86a.mp3" preload="auto"></audio>
+      <audio ref={alertAudioRef} src="https://firebasestorage.googleapis.com/v0/b/studio-8868258673-a80bc.appspot.com/o/assets%2Falert.mp3?alt=media&token=2c6a539a-635b-4171-80a5-b1a99859c771" preload="auto"></audio>
       <audio ref={ttsAudioRef} preload="auto" />
     </main>
   );
