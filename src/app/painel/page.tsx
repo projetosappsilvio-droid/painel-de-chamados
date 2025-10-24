@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Um pequeno arquivo de áudio WAV silencioso em base64
+// Um pequeno arquivo de áudio WAV silencioso em base64 para "acordar" o AudioContext
 const SILENT_AUDIO = "data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 
@@ -35,6 +35,9 @@ export default function PainelPage() {
 
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
+  // Cache para o áudio gerado
+  const audioCache = useRef<{ id: string, media: string } | null>(null);
+
 
   useEffect(() => {
     if (!ambienteId) {
@@ -94,6 +97,7 @@ export default function PainelPage() {
         try {
             // Tenta tocar o áudio silencioso para "acordar" o contexto de áudio
             await ttsAudioRef.current.play();
+            console.log("Audio context primed successfully.");
         } catch (error) {
             console.error("Error priming audio:", error);
         }
@@ -103,10 +107,23 @@ export default function PainelPage() {
   const playNarration = async (chamada: Chamada) => {
     if (!isNarrationEnabled || !isAudioEnabled || !ttsAudioRef.current) return;
     
+    // Verifica se a chamada está no cache
+    if (audioCache.current && audioCache.current.id === chamada.id) {
+        console.log("Playing from cache.");
+        ttsAudioRef.current.src = audioCache.current.media;
+        await ttsAudioRef.current.play();
+        return;
+    }
+
+    // Se não está no cache, gera o áudio
     try {
+        console.log("Generating new audio.");
         const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
         const { media } = await narrateCall(textToNarrate);
         if (media) {
+            // Salva no cache
+            audioCache.current = { id: chamada.id, media: media };
+            // Toca o áudio
             ttsAudioRef.current.src = media;
             await ttsAudioRef.current.play();
         }
@@ -130,7 +147,11 @@ export default function PainelPage() {
 
             // Aciona a narração diretamente
             playNarration(novaChamadaPrincipal);
+        } else if (chamadaPrincipal && novaChamadaPrincipal.id === chamadaPrincipal.id) {
+            // Lógica para repetir a chamada se necessário (ex: um botão de repetir)
+            // Por enquanto, não faremos nada para evitar loops.
         }
+
     } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
@@ -225,9 +246,7 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={ttsAudioRef} preload="none" />
+      <audio ref={ttsAudioRef} preload="auto" />
     </main>
   );
 }
-
-    
