@@ -131,7 +131,7 @@ export default function PainelPage() {
             setHistoricoChamadas([]);
         }
     }
-}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal, ambienteNome]);
+}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal, ambiente?.nome]);
   
   if (loadingChamadas || loadingAmbiente || !ambienteId) {
     return (
