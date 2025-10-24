@@ -20,7 +20,7 @@ export default function ChamadorPage() {
   const firestore = useFirestore();
   const searchParams = useSearchParams();
   const ambienteId = searchParams.get('ambienteId');
-  const { user, isUserLoading } = useUser();
+  const { isUserLoading } = useUser();
 
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [loading, setLoading] = useState(true);

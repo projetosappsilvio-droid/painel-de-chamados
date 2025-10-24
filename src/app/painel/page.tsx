@@ -20,7 +20,7 @@ export default function PainelPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const ambienteId = searchParams.get('ambienteId');
-  const { user, isUserLoading } = useUser();
+  const { isUserLoading } = useUser();
 
   const [chamadaPrincipal, setChamadaPrincipal] = useState<Chamada | null>(null);
   const [historicoChamadas, setHistoricoChamadas] = useState<Chamada[]>([]);
@@ -73,7 +73,7 @@ export default function PainelPage() {
      if (!loadingChamadas && !isDocLoading && !isUserLoading) {
         setLoading(false);
      }
-  }, [loadingChamadas, isDocLoading, isUserLoading])
+  }, [loadingChamadas, isDocLoading, isUserLoading]);
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
@@ -148,11 +148,17 @@ export default function PainelPage() {
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
             <div className="flex items-center gap-2 text-lg text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span>{ambienteId ? `Carregando painel para ${ambiente?.nome || 'ambiente'}...` : 'Redirecionando...'}</span>
+                <span>{ambienteId ? `Carregando painel...` : 'Redirecionando...'}</span>
             </div>
         </div>
     );
   }
+  
+  // Se o carregamento terminou, mas o ambiente não foi encontrado (e o redirecionamento está em andamento)
+  if (!ambiente) {
+    return null; // Renderiza nada enquanto redireciona
+  }
+
 
   return (
     <main className="relative flex min-h-screen w-full bg-background font-body">
