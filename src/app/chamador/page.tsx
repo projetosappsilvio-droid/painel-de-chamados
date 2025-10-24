@@ -31,24 +31,24 @@ export default function ChamadorPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    // Se não houver ID do ambiente na URL, redirecione imediatamente.
+    // Se não houver ID do ambiente na URL, o carregamento termina e redireciona.
     if (!ambienteId) {
+      setLoading(false);
       router.push('/');
       return;
     }
   
-    // Quando o carregamento do documento terminar...
+    // Só toma uma decisão quando o carregamento do documento terminar.
     if (!isDocLoading) {
       if (ambienteData) {
-        // Se os dados do ambiente foram encontrados, atualize o estado.
+        // Se os dados foram encontrados, atualiza o estado.
         setAmbiente(ambienteData);
       } else {
         // Se os dados não foram encontrados, o documento não existe.
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
-        // Redireciona para a página inicial, pois o ambiente é inválido.
         router.push('/');
       }
-      // Marque o carregamento como concluído, independentemente do resultado.
+      // Marca o carregamento como concluído em ambos os casos (sucesso ou falha).
       setLoading(false);
     }
   }, [ambienteId, ambienteData, isDocLoading, router]);
