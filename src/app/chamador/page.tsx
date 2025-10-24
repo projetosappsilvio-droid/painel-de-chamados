@@ -31,23 +31,26 @@ export default function ChamadorPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    // Redirect if ambienteId is missing from URL
+    // If no ID in URL, redirect immediately.
     if (!ambienteId) {
       router.push('/');
       return;
     }
-
-    // Handle loading state and data fetching
+  
+    // When loading is finished...
     if (!isDocLoading) {
       if (ambienteData) {
+        // If data is available, set it.
         setAmbiente(ambienteData);
       } else {
-        // If loading is finished and still no data, the ambiente doesn't exist.
+        // If no data, the document doesn't exist.
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
         router.push('/');
       }
+      // In both cases (data or no data), loading is complete.
       setLoadingAmbiente(false);
     }
+    // This effect depends on the loading state and the data itself.
   }, [ambienteData, isDocLoading, ambienteId, router]);
   
 
