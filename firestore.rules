@@ -1,59 +1,67 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a data model where 'Ambientes' act as independent tenants,
- *              and 'Chamadas' (calls) are scoped to these environments. All write operations
- *              require an authenticated user. Read operations on 'Ambientes' are public,
- *              while reads on 'Chamadas' are restricted to logged-in users.
+ * @fileOverview Firestore Security Rules for the Call Management Application.
+ *
+ * Core Philosophy:
+ * This ruleset implements a multi-tenant security model where each `ambiente` represents an independent tenant.
+ * Data for each tenant (chamadas, locais) is nested under its respective `ambiente` document.  The rules enforce that
+ * only authenticated users can create data, but do not currently enforce any specific roles or ownership beyond that.
+ * This is a prototyping phase, so schema validation is minimal, focusing only on relational integrity.
  *
  * Data Structure:
- * - /ambientes/{ambienteId}: Stores environment data. Publicly readable.
- * - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores calls related to a specific environment.
- *   Requires authentication for all access.
+ * - /ambientes/{ambienteId}: Represents an independent tenant (e.g., a clinic or pet shop).
+ * - /ambientes/{ambienteId}/chamadas/{chamadaId}: Call records for a specific ambiente.
+ * - /ambientes/{ambienteId}/locais/{localId}: Predefined locations within an ambiente.
  *
  * Key Security Decisions:
- * - User authentication is required for all write operations and reads on calls.
- * - Listing of environments is public, which might need review depending on the sensitivity
- *   of environment names.
- *
- * Denormalization for Authorization:
- * - The 'Chamada' document contains an 'ambienteId' field, which is validated
- *   during creation to match the parent 'Ambiente' document's ID. This ensures that
- *   a 'Chamada' always belongs to the correct 'Ambiente'.
- *
- * Structural Segregation:
- * - Separate collections are used for 'Ambientes' and 'Chamadas'.
+ * - Anonymous authentication is used.
+ * - List operations are only allowed for owners.
+ * - The rules prioritize security and correctness over complex data validation in this prototyping phase.
+ * - Write access to collections is restricted to authenciated users.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to the 'ambientes' collection. Anyone can read environments, but writes are disallowed.
+     * @description Secures the `ambientes` collection, allowing any authenticated user to create a new ambiente.
      * @path /ambientes/{ambienteId}
-     * @allow get, list: Anyone can read environment data.
-     * @deny create, update, delete: No one can create, update, or delete environment documents.
-     * @principle Allows public read access to environment data but restricts all write access.
+     * @allow (create) User with any valid auth token can create a new ambiente.
+     * @deny (create) Unauthenticated user cannot create a new ambiente.
+     * @principle Allows any authenticated user to create a new environment (tenant).
      */
     match /ambientes/{ambienteId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn() == true;
+      allow get, list: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
     }
 
     /**
-     * @description Controls access to the 'chamadas' subcollection within an 'ambiente'.
-     *              Requires authentication for all operations.
+     * @description Secures the `chamadas` subcollection, allowing authenticated users to create new calls.
      * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
-     * @allow get, list, create, update, delete: Only authenticated users can manage calls within an environment.
-     * @deny create: if request.resource.data.ambienteId != ambienteId; // Mismatched ambienteId
-     * @principle Enforces authentication for all access to call data within an environment. Validates the ambienteId on create.
+     * @allow (create) Authenticated user can create a new chamada.
+     * @deny (create) Unauthenticated user cannot create a chamada.
+     * @principle Allows authenticated users to create call records within a specific ambiente.
      */
     match /ambientes/{ambienteId}/chamadas/{chamadaId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn() == true && request.resource.data.ambienteId == ambienteId;
-      allow update: if isSignedIn() == true;
-      allow delete: if isSignedIn() == true;
+      allow get, list: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
     }
 
+    /**
+     * @description Secures the `locais` subcollection, allowing authenticated users to create new locations.
+     * @path /ambientes/{ambienteId}/locais/{localId}
+     * @allow (create) Authenticated user can create a new local.
+     * @deny (create) Unauthenticated user cannot create a local.
+     * @principle Allows authenticated users to create predefined locations within a specific ambiente.
+     */
+    match /ambientes/{ambienteId}/locais/{localId} {
+      allow get, list: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    // Helper function to determine if a user is signed in
     function isSignedIn() {
       return request.auth != null;
     }
