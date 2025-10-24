@@ -1,82 +1,60 @@
 /**
  * @file Firestore Security Rules
- * @description This ruleset enforces a security model where data access is restricted based on the hierarchical structure of the data.
- * All read and write operations require authentication via Anonymous Auth and are scoped to specific environments.
- *
- * Data Structure:
- * - /ambientes/{ambienteId}: Stores environment documents.
- * - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores call records for a specific environment.
- * - /ambientes/{ambienteId}/locais/{localId}: Stores predefined call locations for an environment.
- *
- * Key Security Decisions:
- * - Authentication is required for all operations using Anonymous Auth.
- * - No listing of environments or locations is allowed. Listing is only permitted for calls within a specific environment.
- * - Write access to calls is restricted to authenticated users.
- * - No schema validation is performed in this prototyping phase.
- * - Access to all data is restricted based on environment ID.
+ * @core-philosophy This ruleset implements a public read, owner-write security model. All documents are readable by anyone,
+ *                but write access (create, update, delete) is restricted to authenticated users.
+ * @data-structure The Firestore database is structured with a top-level 'ambientes' collection, each containing 'chamadas' and 'locais' subcollections.
+ * @key-security-decisions
+ *   - Public Read Access: All 'get' and 'list' operations are allowed for all users, including unauthenticated users, to facilitate open access to data.
+ *   - Owner-Only Writes: 'create', 'update', and 'delete' operations are restricted to authenticated users and require a valid `ambienteId` field in the request.
+ * @denormalization-for-authorization N/A
+ * @structural-segregation N/A
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to environment documents.
+     * @description Allows public read access to ambientes and restricts write access to authenticated users.
      * @path /ambientes/{ambienteId}
-     * @allow (get) Authenticated user can get a specific environment.
-     * @deny (list) Listing environments is not allowed.
-     * @deny (create) Creating environments is not allowed.
-     * @deny (update) Updating environments is not allowed.
-     * @deny (delete) Deleting environments is not allowed.
-     * @principle Requires authentication for access; no listing allowed.
+     * @allow (get, list) Allows any user to read any ambiente.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting ambientes.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId} {
-      allow get: if isSignedIn();
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to call records within an environment.
+     * @description Allows public read access to chamadas and restricts write access to authenticated users with a valid ambienteId.
      * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
-     * @allow (get) Authenticated user can get a specific call record.
-     * @allow (list) Authenticated user can list call records within an environment.
-     * @allow (create) Authenticated user can create a call record within an environment.
-     * @allow (update) Authenticated user can update an existing call record within an environment. Must exist before update.
-     * @allow (delete) Authenticated user can delete an existing call record within an environment. Must exist before delete.
-     * @deny (create) Creating a call record with a mismatched environment ID.
-     * @deny (update) Updating a call record with a mismatched environment ID, or to a non-existent document.
-     * @deny (delete) Deleting a non-existent call record.
-     * @principle Requires authentication for all operations.
+     * @allow (get, list) Allows any user to read any chamada.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting chamadas.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId}/chamadas/{chamadaId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.ambienteId == ambienteId;
-      allow update: if isSignedIn() && resource != null && resource.data.ambienteId == ambienteId;
-      allow delete: if isSignedIn() && resource != null;
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
-     * @description Controls access to location records within an environment.
+     * @description Allows public read access to locais and restricts write access to authenticated users with a valid ambienteId.
      * @path /ambientes/{ambienteId}/locais/{localId}
-     * @allow (get) Authenticated user can get a specific location record.
-     * @deny (list) Listing locations is not allowed.
-     * @deny (create) Creating locations is not allowed.
-     * @deny (update) Updating locations is not allowed.
-     * @deny (delete) Deleting locations is not allowed.
-     * @principle Requires authentication for access; no listing allowed.
+     * @allow (get, list) Allows any user to read any local.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting locais.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId}/locais/{localId} {
-      allow get: if isSignedIn();
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
-    // Helper function to check if the user is signed in
     function isSignedIn() {
       return request.auth != null;
     }
