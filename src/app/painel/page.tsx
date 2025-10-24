@@ -49,7 +49,6 @@ export default function PainelPage() {
     if (!isUserLoading && !isDocLoading) {
        if (ambienteData) {
         setAmbiente(ambienteData);
-        // Só paramos o loading geral quando o ambiente é confirmado
        } else {
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
         router.push('/');
