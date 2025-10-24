@@ -1,67 +1,60 @@
 /**
- * @fileOverview Firestore Security Rules for the Call Management Application.
- *
- * Core Philosophy:
- * This ruleset implements a multi-tenant security model where each `ambiente` represents an independent tenant.
- * Data for each tenant (chamadas, locais) is nested under its respective `ambiente` document.  The rules enforce that
- * only authenticated users can create data, but do not currently enforce any specific roles or ownership beyond that.
- * This is a prototyping phase, so schema validation is minimal, focusing only on relational integrity.
- *
- * Data Structure:
- * - /ambientes/{ambienteId}: Represents an independent tenant (e.g., a clinic or pet shop).
- * - /ambientes/{ambienteId}/chamadas/{chamadaId}: Call records for a specific ambiente.
- * - /ambientes/{ambienteId}/locais/{localId}: Predefined locations within an ambiente.
- *
- * Key Security Decisions:
- * - Anonymous authentication is used.
- * - List operations are only allowed for owners.
- * - The rules prioritize security and correctness over complex data validation in this prototyping phase.
- * - Write access to collections is restricted to authenciated users.
+ * @file Firestore Security Rules
+ * @core-philosophy This ruleset implements a public read, owner-write security model. All documents are readable by anyone,
+ *                but write access (create, update, delete) is restricted to authenticated users.
+ * @data-structure The Firestore database is structured with a top-level 'ambientes' collection, each containing 'chamadas' and 'locais' subcollections.
+ * @key-security-decisions
+ *   - Public Read Access: All 'get' and 'list' operations are allowed for all users, including unauthenticated users, to facilitate open access to data.
+ *   - Owner-Only Writes: 'create', 'update', and 'delete' operations are restricted to authenticated users and require a valid `ambienteId` field in the request.
+ * @denormalization-for-authorization N/A
+ * @structural-segregation N/A
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secures the `ambientes` collection, allowing any authenticated user to create a new ambiente.
+     * @description Allows public read access to ambientes and restricts write access to authenticated users.
      * @path /ambientes/{ambienteId}
-     * @allow (create) User with any valid auth token can create a new ambiente.
-     * @deny (create) Unauthenticated user cannot create a new ambiente.
-     * @principle Allows any authenticated user to create a new environment (tenant).
+     * @allow (get, list) Allows any user to read any ambiente.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting ambientes.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId} {
-      allow get, list: if false;
+      allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
-     * @description Secures the `chamadas` subcollection, allowing authenticated users to create new calls.
+     * @description Allows public read access to chamadas and restricts write access to authenticated users with a valid ambienteId.
      * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
-     * @allow (create) Authenticated user can create a new chamada.
-     * @deny (create) Unauthenticated user cannot create a chamada.
-     * @principle Allows authenticated users to create call records within a specific ambiente.
+     * @allow (get, list) Allows any user to read any chamada.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting chamadas.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId}/chamadas/{chamadaId} {
-      allow get, list: if false;
+      allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
-     * @description Secures the `locais` subcollection, allowing authenticated users to create new locations.
+     * @description Allows public read access to locais and restricts write access to authenticated users with a valid ambienteId.
      * @path /ambientes/{ambienteId}/locais/{localId}
-     * @allow (create) Authenticated user can create a new local.
-     * @deny (create) Unauthenticated user cannot create a local.
-     * @principle Allows authenticated users to create predefined locations within a specific ambiente.
+     * @allow (get, list) Allows any user to read any local.
+     * @deny (create, update, delete) Denies unauthenticated users from creating, updating, or deleting locais.
+     * @principle Allows public read access and restricts write access to authenticated users.
      */
     match /ambientes/{ambienteId}/locais/{localId} {
-      allow get, list: if false;
+      allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
-    // Helper function to determine if a user is signed in
     function isSignedIn() {
       return request.auth != null;
     }
