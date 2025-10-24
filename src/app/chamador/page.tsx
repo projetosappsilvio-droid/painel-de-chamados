@@ -26,7 +26,7 @@ export default function ChamadorPage() {
   const [loading, setLoading] = useState(true);
 
   const ambienteRef = useMemoFirebase(() => {
-    // Aguarda o firestore e o ID do ambiente, e também que o usuário seja carregado
+    // Aguarda o firestore, o ID do ambiente e o usuário
     if (!firestore || !ambienteId || isUserLoading) return null;
     return doc(firestore, 'ambientes', ambienteId);
   }, [firestore, ambienteId, isUserLoading]);
@@ -34,27 +34,23 @@ export default function ChamadorPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    const isDataLoading = isUserLoading || isDocLoading;
-
     // Se não houver ID do ambiente na URL, redireciona imediatamente.
     if (!ambienteId) {
-      setLoading(false);
       router.push('/');
       return;
     }
   
     // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
-    if (!isDataLoading) {
+    if (!isUserLoading && !isDocLoading) {
       if (ambienteData) {
-        // Se os dados foram encontrados, atualiza o estado.
+        // Se os dados foram encontrados, atualiza o estado e finaliza o loading.
         setAmbiente(ambienteData);
+        setLoading(false);
       } else {
-        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe ou não há permissão.
+        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe.
         console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
         router.push('/');
       }
-      // Marca o carregamento geral como concluído.
-      setLoading(false);
     }
   }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
   

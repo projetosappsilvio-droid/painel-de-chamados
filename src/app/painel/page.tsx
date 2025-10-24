@@ -27,7 +27,7 @@ export default function PainelPage() {
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
-  const [loadingAmbiente, setLoadingAmbiente] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
@@ -41,20 +41,21 @@ export default function PainelPage() {
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
   useEffect(() => {
-    if (!isDocLoading && !isUserLoading) {
-      if (ambienteData) {
-        setAmbiente(ambienteData);
-      }
-      setLoadingAmbiente(false);
-    }
-  }, [ambienteData, isDocLoading, isUserLoading]);
-  
-  useEffect(() => {
     if (!ambienteId) {
       router.push('/');
+      return;
     }
-  }, [ambienteId, router]);
-
+    
+    if (!isUserLoading && !isDocLoading) {
+       if (ambienteData) {
+        setAmbiente(ambienteData);
+        // Só paramos o loading geral quando o ambiente é confirmado
+       } else {
+        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+        router.push('/');
+       }
+    }
+  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
 
   const chamadasQuery = useMemoFirebase(() => {
     if (!firestore || !ambienteId || isUserLoading) return null;
@@ -66,6 +67,14 @@ export default function PainelPage() {
   }, [firestore, ambienteId, isUserLoading]);
 
   const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
+
+  // Efeito para parar o spinner de carregamento
+  useEffect(() => {
+    // O loading geral depende do ambiente E das chamadas iniciais.
+     if (!loadingChamadas && !isDocLoading && !isUserLoading) {
+        setLoading(false);
+     }
+  }, [loadingChamadas, isDocLoading, isUserLoading])
 
   const handleEnableAudio = () => {
     setIsAudioEnabled(true);
@@ -135,7 +144,7 @@ export default function PainelPage() {
     }
 }, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal, ambiente?.nome]);
   
-  if (loadingChamadas || loadingAmbiente || !ambienteId) {
+  if (loading) {
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
             <div className="flex items-center gap-2 text-lg text-muted-foreground">
