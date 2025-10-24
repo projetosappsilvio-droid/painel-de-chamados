@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { User, PawPrint, Star } from "lucide-react";
+import { User, PawPrint, Star, MapPin } from "lucide-react";
 import type { Chamada } from "@/app/types";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ export default function ChamadaPrincipalCard({ chamada }: ChamadaPrincipalCardPr
                 <p className={cn(
                   "text-6xl md:text-7xl font-extrabold",
                    isPrioridade ? "text-yellow-500" : "text-primary"
-                )}>{chamada.ambienteNome}</p>
+                )}>{chamada.local}</p>
             </CardContent>
         </Card>
     );

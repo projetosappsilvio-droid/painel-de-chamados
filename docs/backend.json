@@ -18,6 +18,10 @@
           "type": "string",
           "description": "Nome do pet."
         },
+        "local": {
+          "type": "string",
+          "description": "O local específico para onde a pessoa deve se dirigir (ex: Consultório 1)."
+        },
         "ambienteNome": {
           "type": "string",
           "description": "Nome do ambiente para onde a chamada é direcionada."
@@ -37,7 +41,7 @@
           "description": "Timestamp de quando a chamada foi criada."
         }
       },
-      "required": ["tutor", "pet", "ambienteNome", "ambienteId", "prioridade", "createdAt"]
+      "required": ["tutor", "pet", "local", "ambienteNome", "ambienteId", "prioridade", "createdAt"]
     },
     "Ambiente": {
       "$schema": "http://json-schema.org/draft-07/schema#",

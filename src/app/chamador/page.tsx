@@ -24,49 +24,40 @@ export default function ChamadorPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Se não houver ID do ambiente, redireciona.
     if (!ambienteId) {
       router.push('/');
       return;
     }
-
-    // 2. Se o usuário ainda estiver carregando, não faz nada ainda.
     if (isUserLoading) {
       return;
     }
 
-    // 3. Usuário carregado e temos um ID. Vamos buscar os dados.
     const ambienteRef = doc(firestore, 'ambientes', ambienteId);
 
     const unsubscribe = onSnapshot(
       ambienteRef,
       (docSnap) => {
         if (docSnap.exists()) {
-          // Documento encontrado, atualiza o estado.
           setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
         } else {
-          // Documento não existe. Isso causará o redirecionamento.
           console.warn(`Ambiente com ID ${ambienteId} não encontrado no Firestore.`);
           setAmbiente(null);
           router.push('/');
         }
-        setLoading(false); // Finaliza o carregamento após a primeira resposta.
+        setLoading(false);
       },
       (error) => {
-        // Erro de permissão ou outro erro de back-end.
         console.error("Erro ao buscar ambiente:", error);
         setAmbiente(null);
         setLoading(false);
-        router.push('/'); // Redireciona em caso de erro.
+        router.push('/');
       }
     );
 
-    // Cleanup: para o listener quando o componente desmontar.
     return () => unsubscribe();
-
   }, [ambienteId, isUserLoading, firestore, router]);
 
-  const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; prioridade: "N" | "P" }) => {
+  const handleNovaChamada = async (novaChamada: { tutor: string; pet: string; local: string; prioridade: "N" | "P" }) => {
     if (!firestore || !ambiente || !ambiente.id) {
       throw new Error("Firestore ou Ambiente não está disponível");
     }
@@ -92,8 +83,6 @@ export default function ChamadorPage() {
   }
 
   if (!ambiente) {
-    // Se o carregamento terminou, mas o ambiente não foi encontrado, o redirecionamento já foi acionado.
-    // Renderiza nulo para evitar piscar a tela.
     return null;
   }
 

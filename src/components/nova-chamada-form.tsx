@@ -24,6 +24,9 @@ const formSchema = z.object({
     pet: z.string().min(2, {
         message: "O nome do pet deve ter pelo menos 2 caracteres."
     }),
+    local: z.string().min(3, {
+        message: "O local deve ter pelo menos 3 caracteres."
+    }),
     prioridade: z.enum(["N", "P"]),
 });
 
@@ -38,6 +41,7 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
         defaultValues: {
             tutor: "",
             pet: "",
+            local: "",
             prioridade: "N",
         },
     });
@@ -87,6 +91,19 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                             <FormLabel>Pet</FormLabel>
                             <FormControl>
                                 <Input placeholder="Ex: Rex" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="local"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Local da Chamada</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Ex: Consultório 1" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>

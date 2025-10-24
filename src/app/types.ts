@@ -4,6 +4,7 @@ export interface Chamada {
   id?: string;
   tutor: string;
   pet: string;
+  local: string; // ex: Consultório 1
   ambienteNome: string; 
   ambienteId: string; // ID do documento do ambiente
   prioridade: "N" | "P";

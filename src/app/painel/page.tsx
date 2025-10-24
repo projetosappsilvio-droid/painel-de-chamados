@@ -26,20 +26,19 @@ export default function PainelPage() {
   const [isNarrationEnabled, setIsNarrationEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
-  const [loading, setLoading] = useState(true); // Estado de loading unificado
+  const [loading, setLoading] = useState(true);
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
 
-  // Efeito para carregar o ambiente
   useEffect(() => {
     if (!ambienteId) {
       router.push('/');
       return;
     }
     if (isUserLoading) {
-      return; // Aguarda o usuário carregar
+      return;
     }
 
     const ambienteRef = doc(firestore, 'ambientes', ambienteId);
@@ -48,7 +47,6 @@ export default function PainelPage() {
       (docSnap) => {
         if (docSnap.exists()) {
           setAmbiente({ id: docSnap.id, ...docSnap.data() } as Ambiente);
-          // O loading geral continua até as chamadas carregarem
         } else {
           console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
           setAmbiente(null);
@@ -66,21 +64,18 @@ export default function PainelPage() {
     return () => unsubscribe();
   }, [ambienteId, isUserLoading, firestore, router]);
 
-  // Hook para buscar as chamadas, só executa se o ambiente já foi carregado
   const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore || !ambiente) return null; // AGUARDA o ambiente ser carregado
+    if (!firestore || !ambiente) return null;
     return query(
       collection(firestore, "ambientes", ambiente.id!, "chamadas"),
       orderBy("createdAt", "desc"),
       limit(4)
     );
-  }, [firestore, ambiente]); // Depende do 'ambiente'
+  }, [firestore, ambiente]);
 
   const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
 
-  // Efeito para finalizar o loading geral
   useEffect(() => {
-    // O loading só termina quando o ambiente está definido e as chamadas não estão mais carregando
     if (ambiente && !loadingChamadas) {
       setLoading(false);
     }
@@ -118,9 +113,9 @@ export default function PainelPage() {
                     lastPlayedId.current = novaChamadaPrincipal.id;
 
                     const playNarration = async () => {
-                        if (isNarrationEnabled && ttsAudioRef.current && ambiente?.nome) {
+                        if (isNarrationEnabled && ttsAudioRef.current) {
                             try {
-                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${ambiente.nome}.`;
+                                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
                                 const response = await narrateCall(textToNarrate);
                                 if (response.media) {
                                     ttsAudioRef.current.src = response.media;
@@ -153,7 +148,7 @@ export default function PainelPage() {
             setHistoricoChamadas([]);
         }
     }
-}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal, ambiente?.nome]);
+}, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
   
   if (loading) {
     return (
@@ -167,7 +162,7 @@ export default function PainelPage() {
   }
   
   if (!ambiente) {
-    return null; // Renderiza nada enquanto redireciona
+    return null; 
   }
 
   return (

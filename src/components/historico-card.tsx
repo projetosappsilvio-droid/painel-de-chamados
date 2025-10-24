@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import type { Chamada } from "@/app/types";
-import { User, PawPrint, Star } from "lucide-react";
+import { User, PawPrint, Star, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface HistoricoCardProps {
@@ -24,7 +24,8 @@ export default function HistoricoCard({ chamada }: HistoricoCardProps) {
                     <span>Pet: {chamada.pet}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground pl-1">
-                    <span>Ambiente: {chamada.ambienteNome}</span>
+                    <MapPin className="h-4 w-4" />
+                    <span>Local: {chamada.local}</span>
                 </div>
             </CardContent>
         </Card>
