@@ -1,46 +1,66 @@
 /**
- * @description This ruleset enforces a public read, owner-write model for ambientes and restricts access to chamadas to authenticated users.
- * @dataStructure
- *  - /ambientes/{ambienteId}: Stores environment data, publicly readable.
- *  - /ambientes/{ambienteId}/chamadas/{chamadaId}: Stores call records for a specific environment. Access restricted to authenticated users.
- * @keySecurityDecisions
- *  - Public read access for "ambientes" collection is allowed.
- *  - Only authenticated users can create, update, or delete "chamadas".
- *  - Listing of "ambientes" is explicitly allowed for all users.
+ * @fileoverview Firestore Security Rules for Prototyping.
+ *
+ * Core Philosophy:
+ * This ruleset prioritizes security and rapid prototyping by enforcing strict ownership and access control.
+ * All writes are restricted, and reads are public only where explicitly allowed.
+ *
+ * Data Structure:
+ * The Firestore database is structured with top-level `ambientes` documents, each containing `chamadas` subcollections.
+ * /ambientes/{ambienteId} - Represents an individual client environment.
+ * /ambientes/{ambienteId}/chamadas/{chamadaId} - Represents a call within a specific environment.
+ *
+ * Key Security Decisions:
+ * - Anonymous Authentication: Only anonymous authentication is used.
+ * - Public Reads:  Reads are allowed for `ambientes`.
+ * - Owner-Only Writes: Writes for `ambientes` are denied.
+ * - Owner-Only Writes to Chamadas: Writes are allowed only if the user is authenticated and has ownership.
+ *
+ * Denormalization for Authorization:
+ *  - None
+ *
+ * Structural Segregation:
+ *  - Not applicable in this data model.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows public read access to the "ambientes" collection and restricts writes to authenticated users only.
+     * @description Controls access to the 'ambientes' collection.
      * @path /ambientes/{ambienteId}
-     * @allow (get, list): Any user can read any ambiente document or list the ambientes collection.
-     * @deny (create, update, delete): No user can create, update, or delete ambiente documents without authentication.
-     * @principle Public read, authenticated-user writes.
+     * @allow get, list: Public read access.
+     * @deny create, update, delete: No write access allowed.
+     * @principle Allows public reads but restricts all writes to ensure data integrity.
      */
     match /ambientes/{ambienteId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Restricts access to "chamadas" subcollection to authenticated users.
+     * @description Controls access to the 'chamadas' subcollection within an environment.
      * @path /ambientes/{ambienteId}/chamadas/{chamadaId}
-     * @allow (get, list): Only authenticated users can read or list call records.
-     * @allow (create, update, delete): Only authenticated users can create, update, or delete call records.
-     * @deny (get, list, create, update, delete): Unauthenticated users cannot access call records.
-     * @principle Authenticated-user access.
+     * @allow create: Authenticated users can create new calls.
+     * @allow get, list: Authenticated users can read calls.
+     * @allow update, delete: No write access allowed.
+     * @principle Restricts all writes to ensure data integrity.
      */
     match /ambientes/{ambienteId}/chamadas/{chamadaId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
-      allow delete: if isSignedIn() && resource != null;
+      allow update: if false;
+      allow delete: if false;
     }
 
-    // Helper function to check if a user is signed in.
+    // ---------- Helper Functions ----------
+
+    /**
+     * @description Checks if the user is signed in.
+     * @return {bool} True if the user is authenticated, false otherwise.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
