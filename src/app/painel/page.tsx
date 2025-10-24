@@ -8,7 +8,7 @@ import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff, Home, Volume2, BellRing, Settings } from 'lucide-react';
+import { Loader2, MonitorOff, Home, Volume2, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
@@ -16,7 +16,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 // Um pequeno arquivo de áudio WAV silencioso em base64 para "acordar" o AudioContext
 const SILENT_AUDIO = "data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-
 
 export default function PainelPage() {
   const firestore = useFirestore();
@@ -35,9 +34,8 @@ export default function PainelPage() {
 
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
-  // Cache para o áudio gerado
-  const audioCache = useRef<{ id: string, media: string } | null>(null);
-
+  // Cache aprimorado para funcionar como uma "biblioteca" de áudios
+  const audioCache = useRef<Record<string, string>>({});
 
   useEffect(() => {
     if (!ambienteId) {
@@ -107,22 +105,23 @@ export default function PainelPage() {
   const playNarration = async (chamada: Chamada) => {
     if (!isNarrationEnabled || !isAudioEnabled || !ttsAudioRef.current) return;
     
-    // Verifica se a chamada está no cache
-    if (audioCache.current && audioCache.current.id === chamada.id) {
+    const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
+
+    // Verifica se o texto da chamada está no cache
+    if (audioCache.current[textToNarrate]) {
         console.log("Playing from cache.");
-        ttsAudioRef.current.src = audioCache.current.media;
+        ttsAudioRef.current.src = audioCache.current[textToNarrate];
         await ttsAudioRef.current.play();
         return;
     }
 
     // Se não está no cache, gera o áudio
     try {
-        console.log("Generating new audio.");
-        const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
+        console.log("Generating new audio for:", textToNarrate);
         const { media } = await narrateCall(textToNarrate);
         if (media) {
-            // Salva no cache
-            audioCache.current = { id: chamada.id, media: media };
+            // Salva no cache (na nossa "biblioteca")
+            audioCache.current[textToNarrate] = media;
             // Toca o áudio
             ttsAudioRef.current.src = media;
             await ttsAudioRef.current.play();
@@ -147,11 +146,7 @@ export default function PainelPage() {
 
             // Aciona a narração diretamente
             playNarration(novaChamadaPrincipal);
-        } else if (chamadaPrincipal && novaChamadaPrincipal.id === chamadaPrincipal.id) {
-            // Lógica para repetir a chamada se necessário (ex: um botão de repetir)
-            // Por enquanto, não faremos nada para evitar loops.
         }
-
     } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
@@ -177,12 +172,12 @@ export default function PainelPage() {
   return (
     <main className="relative flex min-h-screen w-full bg-background font-body">
        {!isAudioEnabled && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/90 backdrop-blur-sm">
-          <div className="text-center">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm p-4 text-center">
+          <div>
             <h2 className="text-3xl font-bold mb-4">Habilitar Áudio</h2>
-            <p className="text-muted-foreground mb-6">Clique no botão abaixo para permitir a reprodução de sons de notificação.</p>
+            <p className="text-muted-foreground mb-6 max-w-md mx-auto">Este painel usa narração de voz. Clique no botão abaixo para permitir que o navegador reproduza sons.</p>
             <Button size="lg" onClick={handleEnableAudio}>
-              <BellRing className="mr-2" /> Habilitar Som
+              <Volume2 className="mr-2" /> Habilitar Som
             </Button>
           </div>
         </div>
@@ -199,11 +194,12 @@ export default function PainelPage() {
           size="icon" 
           onClick={() => setIsNarrationEnabled(!isNarrationEnabled)}
           title={isNarrationEnabled ? "Desativar Narração" : "Ativar Narração"}
+          disabled={!isAudioEnabled}
         >
           <Volume2 className={`h-6 w-6 ${isNarrationEnabled ? 'text-primary' : 'text-muted-foreground'}`} />
            <span className="sr-only">{isNarrationEnabled ? "Desativar Narração" : "Ativar Narração"}</span>
         </Button>
-         <Link href="/configuracoes" passHref>
+         <Link href={`/configuracoes?ambienteId=${ambienteId}`} passHref>
           <Button variant="ghost" size="icon" title="Configurações">
             <Settings className="h-6 w-6" />
             <span className="sr-only">Configurações</span>
