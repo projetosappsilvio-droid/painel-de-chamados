@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { collection, query, orderBy, limit, Timestamp, doc, onSnapshot } from "firebase/firestore";
-import { useFirestore, useCollection, useMemoFirebase, useUser } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
@@ -27,6 +27,7 @@ export default function PainelPage() {
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [loading, setLoading] = useState(true);
+  const [chamadas, setChamadas] = useState<Chamada[]>([]);
 
   const alertAudioRef = useRef<HTMLAudioElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
@@ -43,7 +44,7 @@ export default function PainelPage() {
     }
 
     const ambienteRef = doc(firestore, 'ambientes', ambienteId);
-    const unsubscribe = onSnapshot(
+    const unsubscribeAmbiente = onSnapshot(
       ambienteRef,
       (docSnap) => {
         if (docSnap.exists()) {
@@ -62,25 +63,27 @@ export default function PainelPage() {
         router.push('/');
       }
     );
-    return () => unsubscribe();
+
+    return () => unsubscribeAmbiente();
   }, [ambienteId, isUserLoading, firestore, router]);
 
-  const chamadasQuery = useMemoFirebase(() => {
-    if (!firestore || !ambiente) return null;
-    return query(
+  useEffect(() => {
+    if (!ambiente) return;
+
+    const q = query(
       collection(firestore, "ambientes", ambiente.id!, "chamadas"),
       orderBy("createdAt", "desc"),
       limit(4)
     );
-  }, [firestore, ambiente]);
 
-  const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
+    const unsubscribeChamadas = onSnapshot(q, (snapshot) => {
+      const chamadasData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chamada));
+      setChamadas(chamadasData);
+      if (loading) setLoading(false);
+    });
 
-  useEffect(() => {
-    if (ambiente && !loadingChamadas) {
-      setLoading(false);
-    }
-  }, [ambiente, loadingChamadas]);
+    return () => unsubscribeChamadas();
+  }, [ambiente, firestore, loading]);
 
 
   const handleEnableAudio = () => {
@@ -97,44 +100,33 @@ export default function PainelPage() {
   };
 
   useEffect(() => {
-    if (chamadas) {
-        const chamadasComTimestamp = chamadas.map(c => ({
-            ...c,
-            createdAt: c.createdAt as Timestamp,
-        }));
+    if (chamadas && chamadas.length > 0) {
+        const novaChamadaPrincipal = chamadas[0];
 
-        if (chamadasComTimestamp.length > 0) {
-            const novaChamadaPrincipal = chamadasComTimestamp[0];
-
-            // A nova chamada é diferente da que está sendo exibida e da que foi tocada por último
-            if (novaChamadaPrincipal.id !== chamadaPrincipal?.id && novaChamadaPrincipal.id !== lastPlayedId.current) {
-
-                // 1. Pré-gera o áudio em segundo plano
-                if (isNarrationEnabled) {
-                    const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
-                    narrationPromiseRef.current = narrateCall(textToNarrate);
-                }
-
-                // 2. Toca o som de alerta e atualiza a UI
-                if (isAudioEnabled) {
-                     lastPlayedId.current = novaChamadaPrincipal.id;
-                    if (alertAudioRef.current) {
-                        alertAudioRef.current.play().catch(e => console.error("Error playing alert sound:", e));
-                    }
-                }
-                
-                // 3. Atualiza a chamada principal na tela
-                setChamadaPrincipal(novaChamadaPrincipal);
-                setHistoricoChamadas(chamadasComTimestamp.slice(1));
+        if (novaChamadaPrincipal.id !== chamadaPrincipal?.id && novaChamadaPrincipal.id !== lastPlayedId.current) {
+            
+            if (isNarrationEnabled) {
+                const textToNarrate = `Atenção: Tutor ${novaChamadaPrincipal.tutor}, com o pet ${novaChamadaPrincipal.pet}, por favor, dirija-se ao ${novaChamadaPrincipal.local}.`;
+                narrationPromiseRef.current = narrateCall(textToNarrate);
             }
-        } else {
-            setChamadaPrincipal(null);
-            setHistoricoChamadas([]);
+
+            if (isAudioEnabled) {
+                 lastPlayedId.current = novaChamadaPrincipal.id;
+                if (alertAudioRef.current) {
+                    alertAudioRef.current.play().catch(e => console.error("Error playing alert sound:", e));
+                }
+            }
+            
+            setChamadaPrincipal(novaChamadaPrincipal);
+            setHistoricoChamadas(chamadas.slice(1));
         }
+    } else if (chamadas) { // chamadas is not undefined but empty
+        setChamadaPrincipal(null);
+        setHistoricoChamadas([]);
     }
 }, [chamadas, isAudioEnabled, isNarrationEnabled, chamadaPrincipal]);
 
- // Efeito separado para tocar a narração após o alerta
+
  useEffect(() => {
     const alertAudio = alertAudioRef.current;
     if (!alertAudio || !isAudioEnabled || !isNarrationEnabled) return;
@@ -142,16 +134,15 @@ export default function PainelPage() {
     const playNarrationAfterAlert = async () => {
         if (narrationPromiseRef.current && ttsAudioRef.current) {
             try {
-                // Espera a promise do áudio (que já pode ter resolvido)
-                const response = await narrationPromiseRef.current;
-                if (response.media) {
-                    ttsAudioRef.current.src = response.media;
-                    ttsAudioRef.current.play().catch(e => console.error("Error playing TTS:", e));
+                const { media } = await narrationPromiseRef.current;
+                if (media) {
+                    ttsAudioRef.current.src = media;
+                    await ttsAudioRef.current.play();
                 }
             } catch (error) {
                 console.error("Error awaiting or playing narration:", error);
             } finally {
-                narrationPromiseRef.current = null; // Limpa a referência
+                narrationPromiseRef.current = null; 
             }
         }
     };
@@ -174,7 +165,8 @@ export default function PainelPage() {
     );
   }
   
-  if (!ambiente) {
+  if (!ambiente && !loading) {
+     router.push('/');
     return null; 
   }
 
@@ -250,8 +242,10 @@ export default function PainelPage() {
             )}
         </div>
       </div>
-      <audio ref={alertAudioRef} src="https://firebasestorage.googleapis.com/v0/b/studio-8868258673-a80bc.appspot.com/o/assets%2Falert.mp3?alt=media&token=2c6a539a-635b-4171-80a5-b1a99859c771" preload="auto"></audio>
+      <audio ref={alertAudioRef} src="https://firebasestorage.googleapis.com/v0/b/gen-code-buddy-sandbox.appspot.com/o/public%2Falert.mp3?alt=media&token=2c4b8b6f-6f3b-4c91-923c-78c9a850b1d8" preload="auto"></audio>
       <audio ref={ttsAudioRef} preload="none" />
     </main>
   );
 }
+
+    
