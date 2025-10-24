@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -47,22 +48,22 @@ export default function LocaisConfigPage() {
     return () => unsub();
   }, [ambienteId, firestore, isUserLoading, router, toast]);
 
-  // Cria referência para a coleção de locais
-  const locaisCollectionRef = useMemoFirebase(() => {
+  // Cria a consulta para os locais, devidamente memorizada
+  const locaisQuery = useMemoFirebase(() => {
     if (!firestore || !ambienteId) return null;
-    return collection(firestore, 'ambientes', ambienteId, 'locais');
+    const locaisCollectionRef = collection(firestore, 'ambientes', ambienteId, 'locais');
+    return query(locaisCollectionRef, orderBy('nome'));
   }, [firestore, ambienteId]);
 
-  // Busca os locais
-  const { data: locais, isLoading: isLoadingLocais } = useCollection<Local>(
-    locaisCollectionRef ? query(locaisCollectionRef, orderBy('nome')) : null
-  );
+  // Busca os locais usando a consulta memorizada
+  const { data: locais, isLoading: isLoadingLocais } = useCollection<Local>(locaisQuery);
 
   const handleAddLocal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!novoLocal.trim() || !locaisCollectionRef) return;
+    if (!novoLocal.trim() || !ambienteId || !firestore) return;
 
     setIsSubmitting(true);
+    const locaisCollectionRef = collection(firestore, 'ambientes', ambienteId, 'locais');
     addDocumentNonBlocking(locaisCollectionRef, { nome: novoLocal });
     
     toast({ title: 'Sucesso!', description: `Local "${novoLocal}" adicionado.` });
@@ -71,9 +72,9 @@ export default function LocaisConfigPage() {
   };
 
   const handleDeleteLocal = async (localId: string) => {
-    if (!locaisCollectionRef) return;
+    if (!ambienteId || !firestore) return;
     
-    const docRef = doc(locaisCollectionRef, localId);
+    const docRef = doc(firestore, 'ambientes', ambienteId, 'locais', localId);
     deleteDocumentNonBlocking(docRef);
 
     toast({ title: 'Sucesso!', description: 'Local removido.' });
