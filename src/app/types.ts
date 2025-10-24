@@ -15,3 +15,8 @@ export interface Ambiente {
     id?: string;
     nome: string;
 }
+
+export interface Local {
+    id?: string;
+    nome: string;
+}

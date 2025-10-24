@@ -59,6 +59,23 @@
         }
       },
       "required": ["nome"]
+    },
+    "Local": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Local",
+      "type": "object",
+      "description": "Representa um local de chamada pré-definido dentro de um ambiente (ex: Consultório 1, Triagem).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID único do local."
+        },
+        "nome": {
+          "type": "string",
+          "description": "Nome do local (ex: Consultório 1)."
+        }
+      },
+      "required": ["nome"]
     }
   },
   "auth": {
@@ -98,6 +115,26 @@
             {
               "name": "chamadaId",
               "description": "ID único da chamada."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/ambientes/{ambienteId}/locais/{localId}",
+        "definition": {
+          "entityName": "Local",
+          "schema": {
+            "$ref": "#/backend/entities/Local"
+          },
+          "description": "Armazena os locais de chamada pré-definidos para um ambiente.",
+          "params": [
+            {
+              "name": "ambienteId",
+              "description": "ID do ambiente pai."
+            },
+            {
+              "name": "localId",
+              "description": "ID único do local."
             }
           ]
         }

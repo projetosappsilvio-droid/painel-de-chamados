@@ -4,14 +4,12 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Settings, ChevronRight, Tv, TerminalSquare } from 'lucide-react';
+import { Loader2, Settings, Tv, TerminalSquare, MapPin } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { Ambiente } from '@/app/types';
 
 export default function Home() {
   const firestore = useFirestore();
-  const router = useRouter();
 
   const ambientesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -20,9 +18,6 @@ export default function Home() {
 
   const { data: ambientes, isLoading } = useCollection<Ambiente>(ambientesQuery);
 
-  const handleSelectAmbiente = (ambienteId: string) => {
-    router.push(`/ambiente/${ambienteId}`);
-  };
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-gray-100 dark:bg-gray-900 p-4">
@@ -57,6 +52,11 @@ export default function Home() {
                       <CardDescription>ID: {ambiente.id}</CardDescription>
                      </div>
                      <div className="flex gap-2">
+                       <Link href={`/configuracoes/locais?ambienteId=${ambiente.id}`} passHref>
+                         <Button variant="outline" size="icon" title="Configurar Locais">
+                           <MapPin className="h-5 w-5" />
+                         </Button>
+                       </Link>
                        <Link href={`/painel?ambienteId=${ambiente.id}`} passHref>
                          <Button variant="outline" size="icon" title="Acessar Painel">
                            <Tv className="h-5 w-5" />

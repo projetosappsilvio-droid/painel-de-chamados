@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -7,11 +6,11 @@ import { Home, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useFirestore, useUser } from "@/firebase";
-import { doc, onSnapshot, serverTimestamp, collection } from "firebase/firestore";
+import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
+import { doc, onSnapshot, serverTimestamp, collection, query, orderBy } from "firebase/firestore";
 import NovaChamadaForm from "@/components/nova-chamada-form";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import type { Ambiente } from "@/app/types";
+import type { Ambiente, Local } from "@/app/types";
 
 export default function ChamadorPage() {
   const router = useRouter();
@@ -23,13 +22,21 @@ export default function ChamadorPage() {
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Busca os locais pré-definidos para o ambiente atual
+  const locaisQuery = useMemoFirebase(() => {
+    if (!firestore || !ambienteId) return null;
+    return query(collection(firestore, 'ambientes', ambienteId, 'locais'), orderBy('nome'));
+  }, [firestore, ambienteId]);
+
+  const { data: locais, isLoading: isLoadingLocais } = useCollection<Local>(locaisQuery);
+
   useEffect(() => {
     if (!ambienteId) {
       router.push('/');
       return;
     }
     if (isUserLoading) {
-      return;
+      return; // Aguarda o usuário ser carregado
     }
 
     const ambienteRef = doc(firestore, 'ambientes', ambienteId);
@@ -71,7 +78,9 @@ export default function ChamadorPage() {
     });
   };
 
-  if (loading) {
+  const isPageLoading = loading || isLoadingLocais || isUserLoading;
+
+  if (isPageLoading) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <div className="flex items-center gap-2 text-lg text-muted-foreground">
@@ -105,7 +114,7 @@ export default function ChamadorPage() {
              </CardDescription>
            </CardHeader>
            <CardContent>
-             <NovaChamadaForm onNovaChamada={handleNovaChamada} />
+             <NovaChamadaForm onNovaChamada={handleNovaChamada} locais={locais || []} />
            </CardContent>
         </Card>
       </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -16,6 +17,15 @@ import { Input } from "@/components/ui/input";
 import { BellRing, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Local } from "@/app/types";
+import Link from "next/link";
 
 const formSchema = z.object({
     tutor: z.string().min(2, {
@@ -24,24 +34,24 @@ const formSchema = z.object({
     pet: z.string().min(2, {
         message: "O nome do pet deve ter pelo menos 2 caracteres."
     }),
-    local: z.string().min(3, {
-        message: "O local deve ter pelo menos 3 caracteres."
+    local: z.string({
+        required_error: "Por favor, selecione um local para a chamada.",
     }),
     prioridade: z.enum(["N", "P"]),
 });
 
 interface NovaChamadaFormProps {
     onNovaChamada: (data: z.infer<typeof formSchema>) => Promise<void>;
+    locais: Local[];
 }
 
-export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps) {
+export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFormProps) {
     const { toast } = useToast();
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             tutor: "",
             pet: "",
-            local: "",
             prioridade: "N",
         },
     });
@@ -102,13 +112,31 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Local da Chamada</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Ex: Consultório 1" {...field} />
-                            </FormControl>
+                             <Select onValueChange={field.onChange} defaultValue={field.value} disabled={locais.length === 0}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione um local" />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                {locais.map((local) => (
+                                    <SelectItem key={local.id} value={local.nome}>
+                                    {local.nome}
+                                    </SelectItem>
+                                ))}
+                                </SelectContent>
+                            </Select>
+                            {locais.length === 0 && (
+                                <FormDescription>
+                                    Nenhum local cadastrado para este ambiente.{" "}
+                                    <Link href="/configuracoes" className="underline">Configure locais</Link>
+                                    .
+                                </FormDescription>
+                            )}
                             <FormMessage />
                         </FormItem>
                     )}
-                />
+                    />
                  <FormField
                     control={form.control}
                     name="prioridade"
@@ -143,7 +171,7 @@ export default function NovaChamadaForm({ onNovaChamada }: NovaChamadaFormProps)
                         </FormItem>
                     )}
                 />
-                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || locais.length === 0}>
                     {isSubmitting ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
