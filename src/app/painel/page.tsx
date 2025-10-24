@@ -41,24 +41,6 @@ export default function PainelPage() {
 
   const { data: ambienteData, isLoading: isDocLoading } = useDoc<Ambiente>(ambienteRef);
 
-  useEffect(() => {
-    // Se não houver ID do ambiente na URL, redireciona imediatamente.
-    if (!ambienteId) {
-      router.push('/');
-      return;
-    }
-    
-    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
-    if (!isUserLoading && !isDocLoading) {
-       if (ambienteData) {
-        setAmbiente(ambienteData);
-       } else {
-        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
-        router.push('/');
-       }
-    }
-  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
-
   const chamadasQuery = useMemoFirebase(() => {
     if (!firestore || !ambienteId || isUserLoading) return null;
     return query(
@@ -70,12 +52,35 @@ export default function PainelPage() {
 
   const { data: chamadas, isLoading: loadingChamadas } = useCollection<Chamada>(chamadasQuery);
 
-  // Efeito para parar o spinner de carregamento
+
+  useEffect(() => {
+    // Se não houver ID do ambiente na URL, redireciona imediatamente.
+    if (!ambienteId) {
+      router.push('/');
+      return;
+    }
+  
+    // Só toma uma decisão quando o carregamento (usuário e documento) terminar.
+    if (!isUserLoading && !isDocLoading) {
+      if (ambienteData) {
+        // Se os dados foram encontrados, atualiza o estado. O loading geral continua até as chamadas carregarem.
+        setAmbiente(ambienteData);
+      } else {
+        // Se os dados não foram encontrados (e não estamos mais carregando), o documento não existe.
+        console.warn(`Ambiente com ID ${ambienteId} não encontrado.`);
+        router.push('/');
+      }
+    }
+  }, [ambienteId, ambienteData, isUserLoading, isDocLoading, router]);
+
+  // Efeito para parar o spinner de carregamento geral
   useEffect(() => {
     // O loading geral depende de o ambiente ter sido encontrado E das chamadas iniciais terem carregado.
      if (ambiente && !loadingChamadas) {
         setLoading(false);
      }
+     // Se o ambiente não foi encontrado (após o carregamento do doc), o redirect já foi acionado
+     // então o spinner some naturalmente.
   }, [ambiente, loadingChamadas]);
 
   const handleEnableAudio = () => {
