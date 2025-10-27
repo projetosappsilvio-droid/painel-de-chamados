@@ -4,7 +4,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Settings, Tv, TerminalSquare, MapPin } from 'lucide-react';
+import { Loader2, Settings, Tv, TerminalSquare, MapPin, List } from 'lucide-react';
 import Link from 'next/link';
 import type { Ambiente } from '@/app/types';
 
@@ -51,20 +51,26 @@ export default function Home() {
                       <CardTitle className="text-xl">{ambiente.nome}</CardTitle>
                       <CardDescription>ID: {ambiente.id}</CardDescription>
                      </div>
-                     <div className="flex gap-2">
+                     <div className="flex flex-wrap items-center justify-end gap-2">
                        <Link href={`/configuracoes/locais?ambienteId=${ambiente.id}`} passHref>
-                         <Button variant="outline" size="icon" title="Configurar Locais">
+                         <Button variant="outline" size="icon" title="Configurar Locais de Chamada">
                            <MapPin className="h-5 w-5" />
                          </Button>
                        </Link>
+                       <Link href={`/chamador/selecao?ambienteId=${ambiente.id}`} passHref>
+                          <Button variant="outline" size="icon" title="Selecionar Terminal por Local">
+                            <List className="h-5 w-5" />
+                          </Button>
+                       </Link>
                        <Link href={`/painel?ambienteId=${ambiente.id}`} passHref>
-                         <Button variant="outline" size="icon" title="Acessar Painel">
+                         <Button variant="outline" size="icon" title="Acessar Painel de Exibição">
                            <Tv className="h-5 w-5" />
                          </Button>
                        </Link>
                         <Link href={`/chamador?ambienteId=${ambiente.id}`} passHref>
-                          <Button variant="secondary" size="icon" title="Acessar Terminal">
-                            <TerminalSquare className="h-5 w-5" />
+                          <Button variant="secondary" title="Acessar Terminal Geral">
+                            <TerminalSquare className="h-5 w-5 md:mr-2" />
+                            <span className="hidden md:inline">Terminal Geral</span>
                           </Button>
                         </Link>
                      </div>

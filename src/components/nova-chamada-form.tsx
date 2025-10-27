@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import type { Local } from "@/app/types";
 import Link from "next/link";
+import { useEffect } from "react";
 
 const formSchema = z.object({
     tutor: z.string().min(2, {
@@ -43,9 +44,10 @@ const formSchema = z.object({
 interface NovaChamadaFormProps {
     onNovaChamada: (data: z.infer<typeof formSchema>) => Promise<void>;
     locais: Local[];
+    localFixo?: Local | null;
 }
 
-export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFormProps) {
+export default function NovaChamadaForm({ onNovaChamada, locais, localFixo }: NovaChamadaFormProps) {
     const { toast } = useToast();
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -53,10 +55,19 @@ export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFo
             tutor: "",
             pet: "",
             prioridade: "N",
+            local: localFixo?.nome,
         },
     });
 
     const { isSubmitting } = form.formState;
+
+    // Sincroniza o valor padrão do formulário se localFixo mudar
+    useEffect(() => {
+        if (localFixo) {
+            form.setValue("local", localFixo.nome);
+        }
+    }, [localFixo, form]);
+
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         try {
@@ -65,7 +76,12 @@ export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFo
                 title: "Sucesso!",
                 description: `Chamada para ${values.tutor} realizada com sucesso.`,
             });
-            form.reset();
+            form.reset({
+                tutor: "",
+                pet: "",
+                prioridade: "N",
+                local: localFixo?.nome // Mantém o local fixo após o reset
+            });
             form.setFocus("tutor");
         } catch (error) {
             console.error("Erro ao chamar:", error);
@@ -112,7 +128,12 @@ export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFo
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Local da Chamada</FormLabel>
-                             <Select onValueChange={field.onChange} defaultValue={field.value} disabled={locais.length === 0}>
+                             <Select 
+                                onValueChange={field.onChange} 
+                                value={field.value}
+                                defaultValue={localFixo?.nome}
+                                disabled={!!localFixo || locais.length === 0}
+                            >
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Selecione um local" />
@@ -126,10 +147,10 @@ export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFo
                                 ))}
                                 </SelectContent>
                             </Select>
-                            {locais.length === 0 && (
+                            {locais.length === 0 && !localFixo && (
                                 <FormDescription>
                                     Nenhum local cadastrado para este ambiente.{" "}
-                                    <Link href="/configuracoes" className="underline">Configure locais</Link>
+                                    <Link href="/configuracoes/locais" className="underline">Configure locais</Link>
                                     .
                                 </FormDescription>
                             )}
@@ -171,7 +192,7 @@ export default function NovaChamadaForm({ onNovaChamada, locais }: NovaChamadaFo
                         </FormItem>
                     )}
                 />
-                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || locais.length === 0}>
+                <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || (locais.length === 0 && !localFixo)}>
                     {isSubmitting ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
