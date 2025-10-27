@@ -34,8 +34,8 @@ export default function PainelPage() {
 
   const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const lastPlayedId = useRef<string | null>(null);
-  // Cache aprimorado para funcionar como uma "biblioteca" de áudios
   const audioCache = useRef<Record<string, string>>({});
+  const audioHandlerAttached = useRef(false);
 
   useEffect(() => {
     if (!ambienteId) {
@@ -90,10 +90,8 @@ export default function PainelPage() {
   const handleEnableAudio = async () => {
     setIsAudioEnabled(true);
     if (ttsAudioRef.current) {
-        // Carrega um áudio silencioso antes de tentar tocar
         ttsAudioRef.current.src = SILENT_AUDIO;
         try {
-            // Tenta tocar o áudio silencioso para "acordar" o contexto de áudio
             await ttsAudioRef.current.play();
             console.log("Audio context primed successfully.");
         } catch (error) {
@@ -107,7 +105,6 @@ export default function PainelPage() {
     
     const textToNarrate = `Atenção: Tutor ${chamada.tutor}, com o pet ${chamada.pet}, por favor, dirija-se ao ${chamada.local}.`;
 
-    // Verifica se o texto da chamada está no cache
     if (audioCache.current[textToNarrate]) {
         console.log("Playing from cache.");
         ttsAudioRef.current.src = audioCache.current[textToNarrate];
@@ -115,14 +112,11 @@ export default function PainelPage() {
         return;
     }
 
-    // Se não está no cache, gera o áudio
     try {
         console.log("Generating new audio for:", textToNarrate);
         const { media } = await narrateCall(textToNarrate);
         if (media) {
-            // Salva no cache (na nossa "biblioteca")
             audioCache.current[textToNarrate] = media;
-            // Toca o áudio
             ttsAudioRef.current.src = media;
             await ttsAudioRef.current.play();
         }
@@ -132,25 +126,33 @@ export default function PainelPage() {
   };
 
   useEffect(() => {
-    // Não executa a lógica se o áudio não estiver habilitado
     if (!isAudioEnabled) return;
 
     if (chamadas && chamadas.length > 0) {
         const novaChamadaPrincipal = chamadas[0];
 
-        // Verifica se é uma chamada nova e diferente da que já tocou
         if (novaChamadaPrincipal.id !== lastPlayedId.current) {
-            setChamadaPrincipal(novaChamadaPrincipal);
-            setHistoricoChamadas(chamadas.slice(1));
             lastPlayedId.current = novaChamadaPrincipal.id;
 
-            // Aciona a narração diretamente
+            if (ttsAudioRef.current && !audioHandlerAttached.current) {
+                ttsAudioRef.current.onplay = () => {
+                    // Este evento é disparado quando o áudio começa a tocar.
+                    // Atualiza a UI neste exato momento.
+                    console.log("Audio started playing, updating UI.");
+                    setChamadaPrincipal(novaChamadaPrincipal);
+                    setHistoricoChamadas(chamadas.slice(1));
+                };
+                audioHandlerAttached.current = true;
+            }
+            
             playNarration(novaChamadaPrincipal);
         }
-    } else if (chamadas) { // chamadas não é undefined, mas pode ser vazio
+    } else if (chamadas) { 
+        // Se a lista de chamadas ficar vazia
         setChamadaPrincipal(null);
         setHistoricoChamadas([]);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chamadas, isAudioEnabled, isNarrationEnabled]);
   
   if (loading || isUserLoading) {
@@ -165,7 +167,6 @@ export default function PainelPage() {
   }
   
   if (!ambiente && !loading) {
-    // A lógica de redirecionamento já existe no useEffect, aqui apenas evitamos renderizar
     return null; 
   }
 
