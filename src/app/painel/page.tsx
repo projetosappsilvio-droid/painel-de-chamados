@@ -8,7 +8,7 @@ import type { Chamada, Ambiente } from "@/app/types";
 import ChamadaPrincipalCard from '@/components/chamada-principal-card';
 import HistoricoCard from '@/components/historico-card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, MonitorOff, Home, Volume2, Settings } from 'lucide-react';
+import { Loader2, MonitorOff, Home, Volume2, Settings, Maximize } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { narrateCall } from '@/ai/flows/narrate-call-flow';
@@ -87,8 +87,19 @@ export default function PainelPage() {
   }, [ambiente, firestore, loading]);
 
 
-  const handleEnableAudio = async () => {
+  const handleEnableAudioAndFullscreen = async () => {
     setIsAudioEnabled(true);
+
+    // Solicita o modo de tela cheia
+    try {
+        if (document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+        }
+    } catch(err) {
+        console.warn("Não foi possível entrar em modo tela cheia automaticamente:", err);
+    }
+
+    // Prepara o áudio para tocar
     if (ttsAudioRef.current) {
         ttsAudioRef.current.src = SILENT_AUDIO;
         try {
@@ -175,10 +186,10 @@ export default function PainelPage() {
        {!isAudioEnabled && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm p-4 text-center">
           <div>
-            <h2 className="text-3xl font-bold mb-4">Habilitar Áudio</h2>
-            <p className="text-muted-foreground mb-6 max-w-md mx-auto">Este painel usa narração de voz. Clique no botão abaixo para permitir que o navegador reproduza sons.</p>
-            <Button size="lg" onClick={handleEnableAudio}>
-              <Volume2 className="mr-2" /> Habilitar Som
+            <h2 className="text-3xl font-bold mb-4">Iniciar Painel</h2>
+            <p className="text-muted-foreground mb-6 max-w-md mx-auto">Clique no botão abaixo para habilitar o som e entrar em modo de tela cheia para uma experiência completa.</p>
+            <Button size="lg" onClick={handleEnableAudioAndFullscreen}>
+              <Maximize className="mr-2" /> Iniciar e Entrar em Tela Cheia
             </Button>
           </div>
         </div>
